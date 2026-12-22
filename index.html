@@ -121,7 +121,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #facc15;outline-offs
 .field-review-card{width:min(91vw,420px);max-height:46dvh;overflow:hidden;padding:10px 12px;background:#071a27e8;border:1px solid #eab857;border-radius:13px;box-shadow:0 12px 35px #000a;text-align:center}
 .field-review h2{margin:2px 0 5px;color:#ffe3a0;font-size:clamp(17px,4vw,24px);letter-spacing:.035em}
 .field-review p{margin:3px 0 10px;font-size:clamp(12px,2.6vw,15px);color:#cfe4f0}
-#splitReview{position:fixed;inset:clamp(138px,28dvh,245px) 3vw max(24px,env(safe-area-inset-bottom));z-index:10;display:grid;grid-template-rows:1fr 1fr;gap:5px;pointer-events:none}
+#splitReview{position:fixed;inset:max(64px,env(safe-area-inset-top)) 2vw max(24px,env(safe-area-inset-bottom));z-index:10;display:grid;grid-template-rows:1fr 1fr;gap:5px;pointer-events:none}
 #splitReview figure{position:relative;margin:0;min-height:0;overflow:hidden;border:1px solid #76b39e;border-radius:11px;background:#102328}
 #splitReview canvas{display:block;width:100%;height:100%}
 #splitReview figcaption{position:absolute;left:8px;bottom:7px;padding:5px 8px;border-radius:6px;background:#081924e8;color:#fcf4d9;font-size:clamp(11px,2.7vw,15px);font-weight:800;font-variant-numeric:tabular-nums}
@@ -464,7 +464,14 @@ function createCanvasFallbackRenderer(){
   polygon([point(-.060,.19),point(.060,.19),point(.047,.28),point(-.047,.28)],'#bd9372');
   ctx.beginPath();ctx.ellipse(cx,top+h*.125,Math.max(2,h*.095),Math.max(2,h*.118),0,0,Math.PI*2);ctx.fillStyle='#bd9577';ctx.fill();
   polygon([point(-.095,.072),point(.094,.072),point(.096,.042),point(.048,.006),point(-.050,.006),point(-.096,.042)],'#283744');
-  segment(point(-.105,.079),point(.073,.079),'#202a34',Math.max(2,h*.021));
+  const running=runnerPool.includes(person);
+  const facing=person.group.rotation.y,dx=activeCamera.position.x-o.x,dz=activeCamera.position.z-o.z;
+  const front=-Math.sin(facing)*dx-Math.cos(facing)*dz;
+  const sideView=(Math.cos(facing)*dx-Math.sin(facing)*dz)/Math.max(.01,Math.hypot(dx,dz));
+  if(running){
+   segment(point(0,.079),point(.143*sideView,.079),'#202a34',Math.max(2,h*.023));
+   if(front<0)return;
+  }else segment(point(-.105,.079),point(.073,.079),'#202a34',Math.max(2,h*.021));
   if(h>28){for(const side of [-1,1])round(...point(side*.031,.133),Math.max(1,h*.005),'#333036');segment(point(-.020,.183),point(.018,.183),'#815e51',Math.max(1,h*.005))}
  }
  function drawStadium(){
@@ -1407,6 +1414,15 @@ function showResultWhenRunnersScore(){
   $('hint').textContent=homerRunnerMove?'全壘打 · 跑者繞壘中':'⚾ 跑者正在依序繞壘、踩回本壘…';
  }else $('modal').classList.remove('hidden');
 }
+// 人物的臉與鞋尖朝向局部 -Z，移動與轉身共用同一段實際位移。
+function runTo(player,x,z){
+ const g=player.group,dx=x-g.position.x,dz=z-g.position.z;
+ if(dx*dx+dz*dz>1e-12){
+  const heading=Math.atan2(-dx,-dz),delta=heading-g.rotation.y;
+  g.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta));
+ }
+ g.position.set(x,0,z);
+}
 function animateRunners(dt){
  if(!runnerMoves.length)return;
  runnerMotionElapsed+=dt;let allDone=true;
@@ -1424,9 +1440,9 @@ function animateRunners(dt){
   const a=m.path[leg],b=m.path[leg+1];
   // 多壘跑動維持線性速度，不在每個壘包忽然停頓；單壘保送仍採自然加減速。
   const e=count===1?fraction*fraction*(3-2*fraction):fraction;
-  m.runner.group.position.set(lerp(a.x,b.x,e),0,lerp(a.z,b.z,e));
+  runTo(m.runner,lerp(a.x,b.x,e),lerp(a.z,b.z,e));
   if(m===homerRunnerMove&&t<1){
-   m.runner.group.rotation.y=Math.atan2(a.x-b.x,a.z-b.z);
+
    updateHomerCamera(m,a,b,leg);
   }
   const swing=t<1?Math.sin(runnerMotionElapsed*22)*.36:0;
@@ -1468,12 +1484,8 @@ function startBatterChange(type){
  // 三振先亮出判決卡，再讓原打者轉身退場；保送則立刻走向一壘。
  batterChange={type,elapsed:0,delay:type==='walk'?0:1.25,duration:3.55,runner:type==='walk'?bases[0]:null,
   previousHand:activeBatterHand,nextHand:desiredBatterHand(atBatNumber+1)};
- if(type==='walk'){
-  const moved=runnerMoves.find(m=>m.runner===batterChange.runner);
-  if(moved){moved.hiddenUntilComplete=true;moved.runner.group.visible=false}
- }
  prepareWalkView();activeCamera=camera;setBatterSwing(0);animateCapTap(null,0);
- batter.group.position.set(batterHomeX(),0,0);batter.group.visible=true;
+ batter.group.position.set(batterHomeX(),0,0);batter.group.visible=type!=='walk';
  prepareIncomingBatter(batterChange.nextHand);incomingBatter.group.visible=false;
  $('continue').classList.add('hidden');$('modal').classList.toggle('hidden',type==='walk');$('hint').textContent=type==='walk'?'四壞保送 · 打者走向一壘，下一棒準備上場':'三振出局 · 先顯示判決，再由打者退場';
  state='batter-change';elapsed=0;return true;
@@ -1485,9 +1497,12 @@ function animateBatterChange(dt){
  if(c.delay&&!c.departed){$('modal').classList.add('hidden');c.departed=true}
  const motionTime=c.elapsed-c.delay,t=clamp(motionTime/c.duration,0,1);
  const departure=clamp(t/.56,0,1),arrival=clamp((t-.40)/.60,0,1);
- if(departure<1){
-  if(c.type==='walk')positionContactRunner(batter,0,departure);
-  else{const side=c.previousHand==='left'?1:-1;batter.group.position.set(lerp(side*1.22,side*4.6,departure),0,lerp(0,2.7,departure))}
+ if(c.type==='walk'){
+  // 保送直接使用無球棒的跑者模型，避免持棒打者與跑者交替出現。
+  batter.group.visible=false;
+ }else if(departure<1){
+  const side=c.previousHand==='left'?1:-1;
+  runTo(batter,lerp(side*1.22,side*4.6,departure),lerp(0,2.7,departure));
   const step=Math.sin(motionTime*13)*.30;batter.legs[0].rotation.x=step;batter.legs[1].rotation.x=-step;
   batter.arms[0].rotation.x=-step*.55;batter.arms[1].rotation.x=step*.55;
   batter.group.visible=true;
@@ -1496,14 +1511,14 @@ function animateBatterChange(dt){
   incomingBatter.group.visible=true;
   const e=arrival*arrival*(3-2*arrival);
   const side=c.nextHand==='left'?1:-1;
-  incomingBatter.group.position.set(lerp(side*4.5,side*1.22,e),0,lerp(2.9,0,e));
+  runTo(incomingBatter,lerp(side*4.5,side*1.22,e),lerp(2.9,0,e));
   const step=arrival<1?Math.sin(motionTime*14)*.29:0;
   incomingBatter.legs[0].rotation.x=step;incomingBatter.legs[1].rotation.x=-step;
   incomingBatter.arms[0].rotation.x=-step*.65;incomingBatter.arms[1].rotation.x=step*.65;
  }
  if(t>=1){
   c.runner&&(c.runner.group.visible=true);
-  batterChange=null;atBatNumber++;applyBatterHand(c.nextHand);
+  batterChange=null;atBatNumber++;applyBatterHand(c.nextHand);setBatterSwing(0);
   // 新打者完成進場後，立即交接到正式打者模型，避免打擊區短暫空無一人。
   incomingBatter.group.visible=false;batter.group.visible=true;
   batter.group.position.set(batterHomeX(),0,0);
@@ -1602,14 +1617,14 @@ function positionContactRunner(runner,index,progress){
  const checkpoints=[{x:batterHomeX(),z:0},...BASE_POSITIONS.slice(0,index+1)];
  const part=Math.min(index,Math.floor(progress*(index+1))),u=progress>=1?1:progress*(index+1)-part;
  const start=checkpoints[part],end=checkpoints[part+1];
- runner.group.position.set(lerp(start.x,end.x,u),0,lerp(start.z,end.z,u));
+ runTo(runner,lerp(start.x,end.x,u),lerp(start.z,end.z,u));
  const move=Math.sin(progress*Math.PI*19)*.35;runner.legs[0].rotation.x=move;runner.legs[1].rotation.x=-move;
 }
 // 內野滾地球要全速穿越一壘包，安全時才在壘後減速回壘；不可到壘瞬間定格。
 function positionBatterThroughFirst(runner,seconds,arrival){
  if(seconds<=arrival){positionContactRunner(runner,0,clamp(seconds/arrival,0,1));return}
  const u=clamp((seconds-arrival)/.50,0,1),ease=1-(1-u)*(1-u),base=BASE_POSITIONS[0];
- runner.group.position.set(base.x+2.75*ease,0,base.z-2.75*ease);
+ runTo(runner,base.x+2.75*ease,base.z-2.75*ease);
  const stride=Math.sin(seconds*26)*.48*(1-.65*u);
  runner.legs[0].rotation.x=stride;runner.legs[1].rotation.x=-stride;
 }
@@ -1617,7 +1632,7 @@ function positionBatterThroughFirst(runner,seconds,arrival){
 function positionForcedRunnerOnContact(runner,seconds,arrival,lead){
  if(!runner)return;
  const u=clamp(seconds/Math.max(.5,arrival),0,1),a=lead||BASE_POSITIONS[0],b=BASE_POSITIONS[1];
- runner.group.position.set(lerp(a.x,b.x,u),0,lerp(a.z,b.z,u));
+ runTo(runner,lerp(a.x,b.x,u),lerp(a.z,b.z,u));
  const stride=Math.sin(seconds*24)*.43*(u>=1?.25:1);
  runner.legs[0].rotation.x=stride;runner.legs[1].rotation.x=-stride;
 }
@@ -1656,7 +1671,7 @@ function runContactRunners(play,seconds){
   const start=p.start===0&&play.firstLead?play.firstLead:bag;
   if(p.start===0&&(play.flyCaught||play.truth==='FOUL')){
    const back=easeSignal(seconds/(play.flyCaught?play.catchTime:play.duration));
-   p.runner.group.position.set(lerp(start.x,bag.x,back),0,lerp(start.z,bag.z,back));continue;
+   runTo(p.runner,lerp(start.x,bag.x,back),lerp(start.z,bag.z,back));continue;
   }
   let fraction=0;
   if(play.kind==='line'&&play.truth==='FOUL')fraction=.13*Math.sin(Math.PI*clamp(seconds/play.duration,0,1));
@@ -1673,7 +1688,7 @@ function runContactRunners(play,seconds){
   if(play.kind==="base"&&play.baseIndex===2&&p.start===1)fraction=clamp(seconds/play.runnerArrival,0,1);
   const next=BASE_POSITIONS[Math.min(p.start+1,2)]||{x:0,z:0};
   const dest=p.start===2?{x:0,z:0}:next;
-  p.runner.group.position.set(lerp(start.x,dest.x,fraction),0,lerp(start.z,dest.z,fraction));
+  runTo(p.runner,lerp(start.x,dest.x,fraction),lerp(start.z,dest.z,fraction));
   const stride=Math.sin(seconds*23)*.42*(fraction>.01?1:0);
   p.runner.legs[0].rotation.x=stride;p.runner.legs[1].rotation.x=-stride;
   p.runner.arms[0].rotation.x=-stride*.6;p.runner.arms[1].rotation.x=stride*.6;
@@ -1702,7 +1717,9 @@ function beginBattedBall(){
  if(fieldPlay.flyCaught){const f=fielders[fieldPlay.outfielderIndex];fieldPlay.outfielderStart={x:f.group.position.x,z:f.group.position.z}}
  const occupied=new Set(bases.filter(Boolean));contactRunner=runnerPool.find(r=>!occupied.has(r));
  if(!contactRunner)throw Error('找不到可用的打者跑壘模型');
- contactRunner.group.position.set(batterHomeX(),0,0);contactRunner.group.visible=true;
+ contactRunner.group.position.set(batterHomeX(),0,0);
+ contactRunner.group.rotation.y=Math.atan2(batterHomeX()-BASE_AXIS,BASE_AXIS);
+ contactRunner.group.visible=true;
  if(umpireRole!=='plate'){$('roleTag').textContent=`📍 ${ROLE_NAMES[fieldPlay.umpireRole]}｜擊球判決`;$('fieldLegend').classList.remove('hidden')}
  $('calls').classList.add('hidden');$('hint').textContent=umpireRole==='plate'?'打者擊球！留在本壘觀看守備與跑壘':'打者擊球！留意界線、外野牆與跑者進壘時機';
  batter.group.visible=false;catcher.group.visible=false;zone.visible=false;edges.visible=false;ball.visible=true;ball.scale.setScalar(isWingFenceView()?1:1.5);ball.position.copy(battedBallAt(fieldPlay,0));
@@ -2011,7 +2028,7 @@ function makeFieldCall(value){
  if(!challenger){finishFieldCall();return}
  fieldChallenges++;state='field-challenge';elapsed=0;ball.visible=false;
  const crew=challenger==='crew';
- $('fieldReview').classList.remove('hidden');$('fieldReviewTitle').textContent=fieldEvidence(fieldPlay).title+'｜電視輔助判決';
+ $('fieldReview').classList.toggle('hidden',!isAirPlay(fieldPlay));$('fieldReviewTitle').textContent=fieldEvidence(fieldPlay).title+'｜電視輔助判決';
  $('fieldReviewStatus').textContent=(crew?'裁判組啟動複核':(challenger===battingTeam()?'攻擊方':'守備方')+'教練提出挑戰')+' · 原判 '+value;
  $('fieldReviewTiming').textContent=crew?'球隊挑戰已用完，裁判組查核畫面':'即將慢動作重播';
  $('fieldReviewRuling').textContent='';
@@ -2375,6 +2392,7 @@ function fieldReviewOpening(play){
 }
 function showFieldReviewVerdict(){
  state='field-review-verdict';elapsed=0;
+ $('fieldReview').classList.remove('hidden');
  $('splitReview').classList.add('hidden');
  const d=pendingFieldDecision;
  $('fieldReviewTitle').textContent=d.right?'✅ 維持原判':'🔁 改判';
