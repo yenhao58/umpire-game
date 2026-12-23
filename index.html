@@ -354,7 +354,7 @@ function positionFirstBaseCoverage(progress=0,play=fieldPlay,liveBall=null,arriv
  fieldCamera.position.set(lerp(start.x,end.x,e)+arc,lerp(start.y,end.y,e),lerp(start.z,end.z,e)-arc);
  if(liveBall){
   const turn=clamp((elapsed-(arrival-.72))/.48,0,1);
-  const follow=turn*turn*(3-2*turn);
+  const follow=play?.kind==='double'?easeSignal((elapsed-arrival+.055)/.15):turn*turn*(3-2*turn);
   fieldCamera.lookAt(lerp(liveBall.x,aimEnd.x,follow),lerp(Math.max(.6,liveBall.y),aimEnd.y,follow),lerp(liveBall.z,aimEnd.z,follow));
  }else fieldCamera.lookAt(lerp(aimStart.x,aimEnd.x,e),lerp(aimStart.y,aimEnd.y,e),lerp(aimStart.z,aimEnd.z,e));
  fieldCamera.updateMatrixWorld();
@@ -1221,25 +1221,35 @@ function observePlay(p,time){
  const second=dp?Math.max(p.secondThrowArrival,p.runnerSecondArrival):0;
  if(dp)signalPose(baseUmpires[1],p.secondOut?'OUT':'SAFE',time-second-.08);
  signalPose(baseUmpires[idx],call,time-when-.08);
- const wing=baseUmpires[idx].group.position,mid=baseUmpires[1].group.position;
- const relay=dp?easeSignal((time-second-.48)/.46):1;
- const turn=easeSignal((time-.14)/1.02);
- const aim=mid.clone().lerp(wing,relay);
- const zoom=easeSignal((time-when+.08)/.56)*relay;
- const arc=p.kind==='line'||p.kind==='fence';
- if(arc&&time<when+.42){
+ const wing=baseUmpires[idx].group.position;
+ const ground=dp||p.kind==='base';
+ // 轉傳期間看球；最後一個壘包的兩方動作都完成後才看裁判。
+ const focus=easeSignal((time-when-.36)/.52);
+ const turn=easeSignal((time-.09)/.55);
+ const aim=wing.clone();aim.y=1.1;
+ if(ground){
+  const target=BASE_POSITIONS[dp?0:p.baseIndex];
+  const track=ball.position.clone();
+  track.y=lerp(.87,track.y,.55);
+  const arrival=dp?p.firstThrowArrival:p.throwArrival;
+  track.lerp(new THREE.Vector3(target.x,.78,target.z),easeSignal((time-arrival+.13)/.18)*.55);
+  aim.lerp(track,1-focus);
+ }else if(time<when+.42){
   const follow=easeSignal(time/.55)*(1-easeSignal((time-when)/.42));
   const delta=ball.position.clone().sub(camera.position);
   const scale=aim.distanceTo(camera.position)/Math.max(1,delta.length());
-  aim.y=1.1;aim.lerp(delta.multiplyScalar(scale).add(camera.position),follow*.88);
- }else aim.y=1.1;
+  aim.lerp(delta.multiplyScalar(scale).add(camera.position),follow*.88);
+ }
  observerCamera.position.copy(camera.position);observerCamera.aspect=camera.aspect;
  const wide=isPortraitPhone()?64:43;
- const before=dp?lerp(wide,isPortraitPhone()?32:16,easeSignal((time-.85)/.62)*(1-relay)):wide;
- observerCamera.fov=lerp(camera.fov,lerp(before,isPortraitPhone()?16:11,zoom),turn);
+ const flight=dp?p.secondThrowArrival+.16:p.fieldingTime+.15;
+ const nearBag=ground?easeSignal((time-flight+.22)/.32):0;
+ const before=lerp(wide,isPortraitPhone()?31:19,nearBag);
+ observerCamera.fov=lerp(camera.fov,lerp(before,isPortraitPhone()?16:11,focus),turn);
  observerCamera.lookAt(lerp(camera.position.x,aim.x,turn),lerp(.3,aim.y,turn),lerp(-11,aim.z,turn));
  observerCamera.updateProjectionMatrix();observerCamera.updateMatrixWorld();activeCamera=observerCamera;
- const who=time>=when+.08?idx:dp&&time>=second+.08?1:-1;
+ const who=time>=when+.36?idx:-1;
+ if(dp&&time>=p.secondThrowArrival&&who<0)$('hint').textContent=time<second+.08?'二壘接球，轉傳一壘':(p.secondOut?'二壘出局':'二壘安全上壘')+' · 看一壘攻防';
  if(who>=0){
   const u=baseUmpires[who],word={OUT:'出局',SAFE:'安全上壘',FOUL:'界外球',FAIR:'界內球','HOME RUN':'全壘打','IN PLAY':'場內球'};
   $('hint').textContent=u.group.userData.role+'　'+word[who===1?(p.secondOut?'OUT':'SAFE'):call];
@@ -1328,6 +1338,7 @@ function setDefense(){
   f.legs[0].rotation.x=-.08;f.legs[1].rotation.x=.08;
   f.arms.forEach(arm=>arm.rotation.x=0);
  }
+ resetFirstPose();
  baseUmpires.forEach((u,i)=>{const {x,z}=baseUmpirePositions[i];u.group.position.set(x,0,z)});
  if(!runnerMoves.length)placeFirstRunner(2.85);
 }
@@ -1588,6 +1599,66 @@ function createFieldPlay(job){
  }
  return play;
 }
+// 一壘手面向傳球來源，右腳留在壘包內緣，左腳向傳球跨出。
+// 手套、進手套的球、實況與重播都使用同一個時間函式。
+function firstCatchPose(p,time){
+ const dp=p.kind==='double',arrival=dp?p.firstThrowArrival:p.throwArrival;
+ const bag=BASE_POSITIONS[0],source=dp?BASE_POSITIONS[1]:{x:p.endX,z:p.endZ};
+ const yaw=Math.atan2(bag.x-source.x,bag.z-source.z);
+ const stretch=easeSignal((time-arrival+.46)/.43);
+ const recoil=easeSignal((time-arrival)/.24);
+ const reach=stretch*(1-.36*recoil);
+ const step=.07+.32*stretch,low=.035+.11*stretch;
+ const arm=.40+.28*reach,drop=.32-.21*reach;
+ const origin=new THREE.Vector3(.18,-low,-step).applyAxisAngle(firstUp,yaw).add(new THREE.Vector3(bag.x,0,bag.z));
+ const pocket=new THREE.Vector3(.235,1.308-drop,-arm);
+ const ballAt=pocket.clone().applyAxisAngle(firstUp,yaw).add(origin);
+ return {yaw,step,origin,pocket,ballAt,stretch,arm,drop,arrival};
+}
+const firstUp=new THREE.Vector3(0,1,0);
+const firstMan=fielders[0],firstShadow=firstMan.group.children.find(o=>o.userData.shadow);
+// 掌心凹槽、指套和皮革邊緣，手套開口朝向傳球。
+{
+ const mitt=firstMan.glove;mitt.scale.set(.93,.97,.52);mitt.material=mat(0x673c24);
+ for(let i=-2;i<=2;i++){
+  const finger=mesh(new THREE.SphereGeometry(.052,10,8),mat(0x99542c),mitt);
+  finger.position.set(i*.048,.095-.012*i*i,-.047);
+  finger.scale.set(.57,1.63,1);finger.rotation.z=-i*.19;
+ }
+ const rim=mesh(new THREE.TorusGeometry(.116,.013,7,24),mat(0xc18b54),mitt);rim.position.z=-.098;
+}
+function resetFirstPose(){
+ const f=firstMan;firstShadow.position.y=.049;f.glove.rotation.set(0,0,0);
+ f.arms.forEach((a,i)=>{a.rotation.set(0,0,i?.18:-.18);a.userData.elbow.rotation.x=.22});
+ f.legs.forEach((l,i)=>{l.rotation.set(0,0,i?.075:-.075);f.shoes[i].parent.rotation.x=0;f.shoes[i].rotation.x=0});
+ f.glove.position.set(.35,.72,-.10);
+}
+function receiveFirst(p,time){
+ const f=firstMan,pose=firstCatchPose(p,time),start=p.coverStarts.find(c=>c.index===0);
+ const {yaw,step,origin,pocket,stretch,arm,drop,arrival}=pose;
+ const read=p.kind==='double'?.36:.14;
+ const t=clamp((time-read)/(arrival-.46-read),0,1),e=easeSignal(t);
+ const ready=easeSignal((t-.62)/.38);
+ f.group.position.set(lerp(start.x,origin.x,e),origin.y*e,lerp(start.z,origin.z,e));
+ f.group.rotation.y=lerp(start.yaw,yaw,easeSignal(t*1.65));
+ firstShadow.position.y=.049-f.group.position.y;
+ // 兩段腿骨解出膝蓋角度，避免出腳時後腳跟著滑離壘包。
+
+ f.legs.forEach((l,i)=>{
+  const z=i?-step:step,fall=.745+origin.y-(i?.112:.191);
+  const bend=Math.acos(clamp(Math.hypot(fall,z)/.666,0,1));
+  l.rotation.set(lerp(Math.sin(t*9*Math.PI)*(i?-.23:.23),Math.atan2(-z,fall)+bend,ready),0,(i?.075:-.075)*(1-ready));
+  f.shoes[i].parent.rotation.x=-2*bend*ready;
+  f.shoes[i].rotation.x=-(l.rotation.x-2*bend*ready)*ready;
+ });
+ const elbow=Math.acos(clamp((arm*arm+drop*drop-.31*.31-.388*.388)/(2*.31*.388),-1,1));
+ const shoulder=Math.atan2(arm,drop)-Math.atan2(.388*Math.sin(elbow),.31+.388*Math.cos(elbow));
+ f.arms[1].rotation.set(shoulder*ready,0,.18*(1-ready));
+ f.arms[1].userData.elbow.rotation.x=lerp(.22,elbow,ready);
+ f.arms[0].rotation.set(.38*ready,0,-.18);f.arms[0].userData.elbow.rotation.x=.93*ready+.22;
+ f.glove.position.set(.35,.72,-.10).lerp(pocket,ready);
+ f.glove.rotation.set(-.2*stretch,0,-.22*ready);
+}
 function battedBallAt(play,t){
  if(play.kind==='base'||play.kind==='double'){
   const seconds=t*play.duration,fielding=play.fieldingTime||1.05,pickupEnd=fielding+.15;
@@ -1595,19 +1666,22 @@ function battedBallAt(play,t){
   if(seconds<=pickupEnd)return new THREE.Vector3(play.endX,lerp(.10,.96,(seconds-fielding)/.15),play.endZ);
   // 球離開處理滾地球的野手，朝「接球野手的手套」飛去，不再落到壘包地面。
   const target=play.kind==='double'?BASE_POSITIONS[1]:BASE_POSITIONS[play.baseIndex];
-  const catchX=target.x-.31,catchZ=target.z-.13,catchY=1.03;
+  const atFirst=play.kind==='base'&&play.baseIndex===0;
+  const pocket=atFirst?firstCatchPose(play,play.throwArrival).ballAt:null;
+  const catchX=pocket?.x??target.x-.31,catchZ=pocket?.z??target.z-.13,catchY=pocket?.y??1.03;
   const arrival=play.kind==='double'?play.secondThrowArrival:play.throwArrival;
   if(seconds<=arrival){const u=clamp((seconds-pickupEnd)/Math.max(.01,arrival-pickupEnd),0,1);return new THREE.Vector3(lerp(play.endX,catchX,u),lerp(.96,catchY,u)+1.45*Math.sin(Math.PI*u),lerp(play.endZ,catchZ,u))}
+  if(atFirst)return firstCatchPose(play,seconds).ballAt;
   if(play.tagPlay){
    const approach=1-clamp(play.tagArrival/play.runnerArrival,0,1);
    const u=easeSignal((seconds-arrival)/(play.tagArrival-arrival));
    return new THREE.Vector3(lerp(catchX,lerp(target.x,BASE_POSITIONS[1].x,approach),u),lerp(catchY,.68,u),lerp(catchZ,lerp(target.z,BASE_POSITIONS[1].z,approach),u));
   }
   if(play.kind==='base')return new THREE.Vector3(catchX,catchY,catchZ);
-  const relayStart=play.secondThrowArrival+.16,first=BASE_POSITIONS[0],firstX=first.x-.31,firstZ=first.z-.13;
+  const relayStart=play.secondThrowArrival+.16,first=firstCatchPose(play,play.firstThrowArrival).ballAt,firstX=first.x,firstZ=first.z;
   if(seconds<relayStart)return new THREE.Vector3(catchX,catchY,catchZ);
-  if(seconds<=play.firstThrowArrival){const u=clamp((seconds-relayStart)/(play.firstThrowArrival-relayStart),0,1);return new THREE.Vector3(lerp(catchX,firstX,u),1.03+1.36*Math.sin(Math.PI*u),lerp(catchZ,firstZ,u))}
-  return new THREE.Vector3(firstX,1.03,firstZ);
+  if(seconds<=play.firstThrowArrival){const u=clamp((seconds-relayStart)/(play.firstThrowArrival-relayStart),0,1);return new THREE.Vector3(lerp(catchX,firstX,u),lerp(1.03,first.y,u)+.72*Math.sin(Math.PI*u),lerp(catchZ,firstZ,u))}
+  return firstCatchPose(play,seconds).ballAt;
  }
  if(play.flyCaught){
   const catchFraction=play.catchTime/play.duration;
@@ -1723,7 +1797,7 @@ function beginBattedBall(){
  if(fieldPlay.kind==='base'||fieldPlay.kind==='double'){
   const f=fielders[fieldPlay.fielderIndex];fieldPlay.fielderStart={x:f.group.position.x,z:f.group.position.z};
   const coverIndices=fieldPlay.kind==='double'?[2,0]:[fieldPlay.receiverIndex];
-  fieldPlay.coverStarts=coverIndices.map(index=>({index,x:fielders[index].group.position.x,z:fielders[index].group.position.z}));
+  fieldPlay.coverStarts=coverIndices.map(index=>({index,yaw:fielders[index].group.rotation.y,x:fielders[index].group.position.x,z:fielders[index].group.position.z}));
   if(fieldPlay.kind==='double')fieldPlay.forcedRunner=bases[0];
  }
  if(fieldPlay.flyCaught){const f=fielders[fieldPlay.outfielderIndex];fieldPlay.outfielderStart={x:f.group.position.x,z:f.group.position.z}}
@@ -1767,6 +1841,10 @@ function showRecordedFieldReplayFrame(progress,angle=0){
   actor.legs.forEach((leg,k)=>applyReplayVector(leg.rotation,from.legs[k],to.legs[k],mix));
   actor.arms.forEach((arm,k)=>applyReplayVector(arm.rotation,from.arms[k],to.arms[k],mix));
  });
+ if(fieldPlay.kind==='double'||(fieldPlay.kind==='base'&&fieldPlay.baseIndex===0)){
+  receiveFirst(fieldPlay,time);
+  ball.position.copy(battedBallAt(fieldPlay,progress));
+ }
  // 第一台：原判實況；第二台：壘線斜側；第三台：壘包／跑者腳邊低角度。
  // 這三台相機觀察的是「同一組每幀記錄的物件」：沒有重新擲骰或重新模擬結果。
  applyReplayVector(fieldCamera.position,a.cameraPosition,b.cameraPosition,mix);
@@ -2313,9 +2391,10 @@ function animate(time){requestAnimationFrame(animate);const dt=lastTime?Math.min
    f.legs[0].rotation.x=Math.sin(e*Math.PI*8)*.25;f.legs[1].rotation.x=-f.legs[0].rotation.x;
    f.arms[0].rotation.x=e>.82?-.9*clamp((e-.82)/.18,0,1):0;
    for(const cover of fieldPlay.coverStarts){
-    const receiver=fielders[cover.index],base=BASE_POSITIONS[cover.index===0?0:cover.index===2&&fieldPlay.kind==='double'?1:fieldPlay.baseIndex];
-    const arrival=cover.index===0&&fieldPlay.kind==='double'?fieldPlay.firstThrowArrival:fieldPlay.kind==='double'?fieldPlay.secondThrowArrival:fieldPlay.throwArrival;
-    const read=cover.index===0?(fieldPlay.kind==='double'?.36:.14):.10;
+    if(cover.index===0){receiveFirst(fieldPlay,elapsed);continue}
+    const receiver=fielders[cover.index],base=BASE_POSITIONS[fieldPlay.kind==='double'?1:fieldPlay.baseIndex];
+    const arrival=fieldPlay.kind==='double'?fieldPlay.secondThrowArrival:fieldPlay.throwArrival;
+    const read=.10;
     const step=clamp((elapsed-read)/Math.max(.5,arrival-.24-read),0,1),ease=step*step*(3-2*step);
     receiver.group.position.set(lerp(cover.x,base.x+.06,ease),0,lerp(cover.z,base.z,ease));
     receiver.legs[0].rotation.x=step<1?Math.sin(step*Math.PI*9)*.23:0;receiver.legs[1].rotation.x=-receiver.legs[0].rotation.x;
@@ -2446,9 +2525,10 @@ function renderSplitReview(){
  const base=BASE_POSITIONS[0],previousCamera=activeCamera;
  for(const [id,cam,x,y,z,aimY] of [
   ['reviewFootView',reviewFootCamera,-2.7,.62,1.7,.16],
-  ['reviewGloveView',reviewGloveCamera,1.3,1.65,2.65,1.04]
+  ['reviewGloveView',reviewGloveCamera,-2.4,1.48,2.14,1.04]
  ]){
-  cam.position.set(base.x+x,y,base.z+z);cam.lookAt(base.x-.18,aimY,base.z-.09);
+  cam.position.set(base.x+x,y,base.z+z);if(cam===reviewGloveCamera)cam.lookAt(firstMan.glove.getWorldPosition(new THREE.Vector3()));
+  else cam.lookAt(base.x-.04,aimY,base.z-.03);
   cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();
   activeCamera=cam;renderer.render(scene,cam);
   const target=$(id),source=renderer.domElement;
