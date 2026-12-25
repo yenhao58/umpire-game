@@ -179,9 +179,15 @@ button:focus-visible,select:focus-visible{outline:3px solid #facc15;outline-offs
 .review-card.official{background:#12384bf4;border-color:#77bacfbb}.review-card.official strong{color:#9ff5d4}
 /* ABS 只保留真實追蹤球體與好球帶的比例視圖，不再覆蓋巨型裝飾棒球。 */
 #reviewBall{display:none!important}
-.abs-verdict{top:auto;bottom:19%;display:block}
-.abs-verdict strong{display:inline-block;background:#fff;color:#111!important;font-style:normal;font-size:clamp(30px,8vw,54px);font-weight:900;letter-spacing:.14em;padding:4px 26px 4px 32px;border-radius:4px;box-shadow:0 6px 24px rgba(0,0,0,.45)}
-.abs-verdict .decision{display:block;margin-top:12px;white-space:nowrap;background:transparent;border:0;color:#fff;font-size:clamp(16px,4.5vw,24px);font-weight:900;letter-spacing:.18em;text-shadow:0 2px 10px rgba(0,0,0,.9)}
+.abs-verdict{top:auto;bottom:19%;display:block;width:min(94vw,560px)}
+.verdict-pill{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff;border-radius:10px;padding:12px 18px;box-shadow:0 8px 28px rgba(0,0,0,.45)}
+#verdictDecision{color:#14213d;font-size:clamp(16px,4.6vw,30px);font-weight:900;letter-spacing:.02em;white-space:nowrap}
+.count-box{display:flex;flex-direction:column;align-items:flex-end;line-height:1}
+.count-box small{color:#14213d;font-size:10px;font-weight:900;letter-spacing:.22em}
+#verdictCount{color:#14213d;font-size:clamp(16px,4.6vw,30px);font-weight:900;white-space:nowrap}
+#verdictCount b{color:#0aa64a}
+#verdictCount.strikeout{color:#d21f2c}
+#verdictCount.walk{color:#0aa64a}
 .replay-title{top:max(11px,env(safe-area-inset-top));font-size:16px;padding:7px 16px;min-width:min(75vw,360px)}
 .abs-measure{bottom:110px;background:#101f2be5;border-color:#6d9bb4}
 body.abs-zoom .abs-measure{top:auto;bottom:53%;background:transparent;border:0;box-shadow:none;color:#fff;font-size:clamp(21px,6vw,30px);font-weight:800;letter-spacing:.04em;text-shadow:0 2px 10px rgba(0,0,0,.85),0 0 3px rgba(0,0,0,.9)}
@@ -220,7 +226,7 @@ body.abs-zoom .abs-measure{top:auto;bottom:53%;background:transparent;border:0;b
 <div id="splitReview" class="hidden"><figure><canvas id="reviewFootView"></canvas><figcaption id="reviewFootTime"></figcaption></figure><figure><canvas id="reviewGloveView"></canvas><figcaption id="reviewGloveTime"></figcaption></figure></div>
 <div class="challenge-supply" id="challengeSupply" style="position:fixed;right:9px;top:184px;z-index:4;background:#0b1c2bdc;border:1px solid #536d81;border-radius:8px;padding:5px 9px;font-size:12px;pointer-events:none">挑戰剩餘：客 <b id="awayChallenges">2</b>｜主 <b id="homeChallenges">2</b></div>
 <div id="replayTitle" class="replay-title hidden"><span id="reviewBrand">ABS · CHALLENGE</span><br><small id="replayStatus">球路追蹤中…</small></div>
-<div id="absVerdict" class="abs-verdict hidden" aria-live="polite"><strong id="verdictWord">STRIKE</strong><span class="decision" id="verdictDecision">CALL CONFIRMED</span><span class="decision" id="verdictCount" style="margin-top:4px;font-size:clamp(20px,5.5vw,30px)">0-0</span></div>
+<div id="absVerdict" class="abs-verdict hidden" aria-live="polite"><div class="verdict-pill"><span id="verdictDecision">CALL OVERTURNED</span><span class="count-box"><small id="countLabel">COUNT</small><span id="verdictCount"><b id="countBalls">2</b>-<span id="countStrikes">1</span></span></span></div></div>
 <div id="absMeasure" class="abs-measure hidden">慢動作完成後將放大進壘落點</div>
 <div id="zoomControls" class="zoom-controls hidden"><button id="zoomOut" type="button" aria-label="縮小好球帶">−</button><span id="zoomValue">2.0×</span><button id="zoomIn" type="button" aria-label="放大好球帶">＋</button></div>
 <div id="kzone" class="kzone hidden"><div class="khead">ABS K-ZONE</div><div id="kplot" class="kplot"><div id="krect" class="krect"></div><div id="kdot" class="dot hidden"></div></div><div class="kfoot">17 吋｜身高 27%～53.5%</div></div>
@@ -798,7 +804,7 @@ function createCanvasFallbackRenderer(){
   // 無 WebGL 的手機也可透視捕手，並看到打者手中的球棒擺動。
   if(pitch?.contact&&batter.group.visible){const o=batter.group.position,hand=proj(o.x+.25,1.37,o.z-.27),swing=animatedBatAngle*Math.PI/180;
    segment(hand,[hand[0]+Math.sin(swing)*Math.max(20,width*.055),hand[1]-Math.cos(swing)*Math.max(33,height*.095)],'#c6a575',Math.max(5,width*.007));}
-  ctx.save();ctx.globalAlpha=$('catcherMode').value==='ghost'?0.10:1;drawHuman(catcher,'#253d57','#28303a');ctx.restore();
+  ctx.save();ctx.globalAlpha=$('catcherMode').value==='ghost'?0.045:1;drawHuman(catcher,'#253d57','#28303a');ctx.restore();
   if(zone.visible||edges.visible){const bounds=[proj(ZONE.xMin,ZONE.yMin,0),proj(ZONE.xMax,ZONE.yMin,0),proj(ZONE.xMax,ZONE.yMax,0),proj(ZONE.xMin,ZONE.yMax,0)];polygon(bounds,'#16c6f218','#28c9f3',2)}
   if(trace&&pitch){ctx.beginPath();for(let i=0;i<=55;i++){const pt=pathAt(pitch,i/55),xy=proj(pt.x,pt.y,pt.z);i?ctx.lineTo(...xy):ctx.moveTo(...xy)}ctx.strokeStyle='#f4ca5fbb';ctx.lineWidth=2;ctx.stroke()}
   if(ball.visible&&!isWingFenceView()&&!(fieldPlay?.kind==='fence'&&isBallBehindOutfieldWall())){
@@ -1890,7 +1896,7 @@ function animateCapTap(actor,t){
 }
 function setCatcherTransparency(){
  const ghost=umpireRole==='plate'&&$('catcherMode').value==='ghost';
- function visit(node){if(node.userData?.shadow)return;if(node.userData?.face){node.visible=!ghost;return}if(node.material){const all=Array.isArray(node.material)?node.material:[node.material];for(const m of all){m.transparent=ghost;m.opacity=ghost?0.10:1;m.depthWrite=!ghost;m.needsUpdate=true}}
+ function visit(node){if(node.userData?.shadow){node.visible=!ghost;return}if(node.userData?.face){node.visible=!ghost;return}if(node.material){const all=Array.isArray(node.material)?node.material:[node.material];for(const m of all){m.transparent=ghost;m.opacity=ghost?0.045:1;m.depthWrite=!ghost;m.needsUpdate=true}}
   for(const child of node.children||[])visit(child)}
  visit(catcher.group);
 }
@@ -3521,7 +3527,7 @@ function startReplay(){
  zone.visible=true;edges.visible=true;zone.material.color.setHex(0xf3c6dc);zone.material.opacity=.38;
  edges.material.color.setHex(0xffffff);edges.material.opacity=.95;
  traceMat.opacity=.92;
- ball.visible=true;ball.scale.set(1,1,1);marker.visible=false;absArrow.visible=false;animateCapTap(null,0);positionAbsReplayCamera(0);
+ ball.visible=true;ball.scale.set(1,1,1);marker.visible=false;absArrow.visible=false;touchGlow.visible=false;animateCapTap(null,0);positionAbsReplayCamera(0);
  $('pitchMeta').classList.add('hidden');
  $('replayTitle').classList.add('hidden');$('kzone').classList.add('hidden');$('hint').textContent='';$('zoomControls').classList.add('hidden');$('absVerdict').classList.add('hidden');$('absMeasure').classList.add('hidden');document.querySelector('.hud').classList.add('review-mode');
  if(trace){scene.remove(trace);trace.geometry.dispose();trace=null}const points=[],plateFrac=(-MOUND_Z-.35)/(1.35-MOUND_Z-.35);for(let i=0;i<=90;i++)points.push(pathAt(pitch,i/90*plateFrac));trace=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),90,.030,6,false),traceMat);trace.userData.fullDraw=trace.geometry.index.count;trace.geometry.setDrawRange(0,0);trace.renderOrder=5;scene.add(trace);
@@ -3556,21 +3562,40 @@ function showAbsArrow(){
  headB.position.set(bx-ux*headLen/2,by-uy*headLen/2,-.035);headB.rotation.z=ang-Math.PI/2;
  absArrow.visible=true;
 }
+const touchGlow=(()=>{
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
+ const c=canvas.getContext('2d'),g=c.createRadialGradient(64,64,8,64,64,64);
+ g.addColorStop(0,'rgba(255,45,70,.90)');g.addColorStop(.38,'rgba(255,45,70,.48)');g.addColorStop(.72,'rgba(255,45,70,.16)');g.addColorStop(1,'rgba(255,45,70,0)');
+ c.fillStyle=g;c.fillRect(0,0,128,128);
+ const glow=new THREE.Mesh(new THREE.PlaneGeometry(.30,.30),
+  new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvas),transparent:true,depthWrite:false,side:THREE.DoubleSide}));
+ glow.visible=false;glow.renderOrder=4;scene.add(glow);return glow;
+})();
+function updateTouchGlow(){
+ if(!pitch){touchGlow.visible=false;return}
+ const outside=closestDistance(pitch.x,pitch.y);
+ const insideEdge=Math.min(pitch.x-ZONE.xMin,ZONE.xMax-pitch.x,pitch.y-ZONE.yMin,ZONE.yMax-pitch.y);
+ const touching=(outside>0&&outside<=BALL_RADIUS)||(outside===0&&insideEdge<BALL_RADIUS);
+ touchGlow.visible=touching;
+ if(touching)touchGlow.position.set(pitch.x,pitch.y,.03);
+}
 function beginZoom(){
  state='zoom';elapsed=0;activeCamera=absViewCamera;document.body.classList.add('abs-zoom');
  ball.visible=true;ball.position.set(pitch.x,pitch.y,0);ball.scale.set(1,1,1);zone.material.opacity=.34;edges.material.opacity=.9;if(trace)trace.visible=false;
  inspectZoom=2.6;updateAbsViewCamera(1,0);
  $('replayStatus').textContent='ABS';
- $('absMeasure').classList.add('hidden');showAbsArrow();
+ $('absMeasure').classList.add('hidden');showAbsArrow();updateTouchGlow();
 }
 function revealVerdict(){
  state='verdict';elapsed=0;updateAbsViewCamera(inspectZoom,1);
  const isS=pitch.correct,confirmed=pitch.call===pitch.correct;
  $('absVerdict').className='abs-verdict '+(isS?'strike-verdict':'ball-verdict');
- $('verdictWord').textContent=isS?'STRIKE':'BALL';
  $('verdictDecision').textContent=confirmed?'CALL CONFIRMED':'CALL OVERTURNED';
  const nextBalls=balls+(isS?0:1),nextStrikes=strikes+(isS?1:0);
- $('verdictCount').textContent=nextStrikes>=3?'STRIKEOUT':nextBalls>=4?'WALK':nextBalls+'-'+nextStrikes;$('absVerdict').classList.remove('hidden');$('replayTitle').classList.add('hidden');
+ const countEl=$('verdictCount');
+ if(nextStrikes>=3){$('countLabel').style.display='none';countEl.className='strikeout';countEl.textContent='STRIKEOUT'}
+ else if(nextBalls>=4){$('countLabel').style.display='none';countEl.className='walk';countEl.textContent='WALK'}
+ else{$('countLabel').style.display='';countEl.className='';countEl.innerHTML='<b>'+nextBalls+'</b>-'+nextStrikes}$('absVerdict').classList.remove('hidden');$('replayTitle').classList.add('hidden');
  $('reviewPlayerCall').textContent=`${confirmed?'✓':'✕'} ${pitch.call?'STRIKE':'BALL'}`;
  $('reviewPlayerCall').className=confirmed?'correct-call':'incorrect-call';
  $('reviewOfficialCall').textContent=`✓ ${isS?'STRIKE':'BALL'}`;
@@ -3578,7 +3603,7 @@ function revealVerdict(){
  const distance=closestDistance(pitch.x,pitch.y);
  const gapCm=(distance-BALL_RADIUS)*100;
  if(gapCm>0.05){
-  $('absMeasure').textContent='差距 '+(gapCm<0.1?'<0.1':gapCm.toFixed(1))+' 公分';
+  $('absMeasure').textContent=(gapCm<0.1?'<0.1':gapCm.toFixed(1))+' 公分';
   $('absMeasure').classList.remove('hidden');
  }else $('absMeasure').classList.add('hidden');
  showAbsArrow();
