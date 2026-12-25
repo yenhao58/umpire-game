@@ -787,7 +787,7 @@ function createCanvasFallbackRenderer(){
   // 無 WebGL 的手機也可透視捕手，並看到打者手中的球棒擺動。
   if(pitch?.contact&&batter.group.visible){const o=batter.group.position,hand=proj(o.x+.25,1.37,o.z-.27),swing=animatedBatAngle*Math.PI/180;
    segment(hand,[hand[0]+Math.sin(swing)*Math.max(20,width*.055),hand[1]-Math.cos(swing)*Math.max(33,height*.095)],'#c6a575',Math.max(5,width*.007));}
-  ctx.save();ctx.globalAlpha=$('catcherMode').value==='ghost'?0.22:1;drawHuman(catcher,'#253d57','#28303a');ctx.restore();
+  ctx.save();ctx.globalAlpha=$('catcherMode').value==='ghost'?0.10:1;drawHuman(catcher,'#253d57','#28303a');ctx.restore();
   if(zone.visible||edges.visible){const bounds=[proj(ZONE.xMin,ZONE.yMin,0),proj(ZONE.xMax,ZONE.yMin,0),proj(ZONE.xMax,ZONE.yMax,0),proj(ZONE.xMin,ZONE.yMax,0)];polygon(bounds,'#16c6f218','#28c9f3',2)}
   if(trace&&pitch){ctx.beginPath();for(let i=0;i<=55;i++){const pt=pathAt(pitch,i/55),xy=proj(pt.x,pt.y,pt.z);i?ctx.lineTo(...xy):ctx.moveTo(...xy)}ctx.strokeStyle='#f4ca5fbb';ctx.lineWidth=2;ctx.stroke()}
   if(ball.visible&&!isWingFenceView()&&!(fieldPlay?.kind==='fence'&&isBallBehindOutfieldWall())){
@@ -1830,6 +1830,14 @@ function equipGlove(player,detailed=false){
  strap.position.set(0,-.145,.01);strap.rotation.x=Math.PI/2;
 }
 pitcher.group.rotation.y=Math.PI;equipCap(pitcher,0x273b4c);equipCap(catcher,0x182b3b);
+equipGlove(pitcher);pitcher.glove.position.set(0,.86,-.34);pitcher.glove.scale.set(1.18,1.08,.5);pitcher.glove.material.color.setHex(0x54331e);pitcher.glove.rotation.x=-.35;
+// 捕手不用背號：拿掉球衣貼圖（號碼在手臂與軀幹上重複出現、半透明時特別擋視線），改素色。
+catcher.group.traverse(node=>{
+ if(!node.material)return;
+ const all=Array.isArray(node.material)?node.material:[node.material];
+ const plain=all.map(m=>{if(!m.map)return m;const c=m.clone();c.map=null;c.color.setHex(0x2a3d52);return c});
+ node.material=Array.isArray(node.material)?plain:plain[0];
+});
 const capTaps={};
 function addCapTap(player,key){
  const handY=player.head===batter.head?1.69:player.head.position.y+.13;
@@ -1848,7 +1856,7 @@ function animateCapTap(actor,t){
 }
 function setCatcherTransparency(){
  const ghost=$('catcherMode').value==='ghost';
- function visit(node){if(node.userData?.shadow)return;if(node.userData?.face){node.visible=!ghost;return}if(node.material){const all=Array.isArray(node.material)?node.material:[node.material];for(const m of all){m.transparent=ghost;m.opacity=ghost?0.22:1;m.depthWrite=!ghost;m.needsUpdate=true}}
+ function visit(node){if(node.userData?.shadow)return;if(node.userData?.face){node.visible=!ghost;return}if(node.material){const all=Array.isArray(node.material)?node.material:[node.material];for(const m of all){m.transparent=ghost;m.opacity=ghost?0.10:1;m.depthWrite=!ghost;m.needsUpdate=true}}
   for(const child of node.children||[])visit(child)}
  visit(catcher.group);
 }
@@ -2038,6 +2046,11 @@ function placeFirstRunner(metres){
  r.group.rotation.y=Math.atan2(pos.x,pos.z-MOUND_Z);
 }
 function setDefense(){
+ pitcher.group.rotation.y=Math.PI;pitcher.group.position.set(0,.235,MOUND_Z);
+ pitcher.body.rotation.y=0;
+ pitcher.legs.forEach(leg=>{leg.rotation.x=0;if(leg.userData.knee)leg.userData.knee.rotation.x=-.08});
+ pitcher.arms[0].rotation.set(.38,0,.20);pitcher.arms[1].rotation.set(.42,0,-.20);
+ pitcher.arms.forEach(arm=>arm.userData.elbow.rotation.x=.55);
  alignment=defensePlan(!!bases[0],!!bases[1],activeBatterHand);
  Object.assign(fielderPositions[0],alignment.first);
  Object.assign(fielderPositions[3],alignment.third);
@@ -2200,8 +2213,9 @@ function animatePeopleIdle(time){
   if(f.glove)f.glove.position.set(.17,.70+.012*bounce,-.37);
  });
  pitcher.body.rotation.y=Math.sin(time*1.15)*.035;
- pitcher.arms[0].rotation.x=-.42+Math.sin(time*1.15)*.025;
- pitcher.arms[1].rotation.x=-.48-Math.sin(time*1.15)*.025;
+ pitcher.arms[0].rotation.x=.38+Math.sin(time*1.15)*.02;
+ pitcher.arms[1].rotation.x=.42-Math.sin(time*1.15)*.02;
+ pitcher.arms.forEach(arm=>arm.userData.elbow.rotation.x=.55);
  batter.body.position.y=batter.bodyBaseY+Math.sin(time*1.7)*.006;
  catcher.group.position.y=Math.sin(time*1.9)*.008;
  baseUmpires.forEach((ump,i)=>{
@@ -3435,7 +3449,9 @@ function animate(time){requestAnimationFrame(animate);const dt=lastTime?Math.min
   pitchDefense(t);
   if(elapsed<pre){const num=3-Math.min(2,Math.floor(elapsed/pre*3));$('pitchCountdown').textContent=String(num);ball.visible=false}
   else{$('pitchCountdown').classList.add('hidden');zone.visible=edges.visible=false;ball.visible=true}
-  ball.position.copy(pathAt(pitch,pitch.contact?t*(-MOUND_Z-.35)/(1.35-MOUND_Z-.35):t));pitcher.arms[1].rotation.x=t<.35?-t*3:-(1-t)*1.6;pitcher.legs[0].rotation.x=Math.sin(t*Math.PI)*-.65;catcher.arms[0].rotation.x=-.3;glove.position.x=lerp(-.25,pitch.x,t);glove.position.y=lerp(.78,pitch.y,t);
+  ball.position.copy(pathAt(pitch,pitch.contact?t*(-MOUND_Z-.35)/(1.35-MOUND_Z-.35):t));pitcher.arms[1].rotation.x=t<.35?lerp(.42,-1.15,easeSignal(t/.35)):t<.62?lerp(-1.15,2.75,easeSignal((t-.35)/.27)):lerp(2.75,1.15,easeSignal((t-.62)/.38));
+pitcher.arms[1].userData.elbow.rotation.x=t<.35?.9:t<.62?lerp(.9,.15,easeSignal((t-.35)/.27)):.35;
+pitcher.legs[0].rotation.x=Math.sin(t*Math.PI)*.65;catcher.arms[0].rotation.x=-.3;glove.position.x=lerp(-.25,pitch.x,t);glove.position.y=lerp(.78,pitch.y,t);
   if(pitch.contact){const u=clamp((t-.20)/.78,0,1);setBatterSwing(swingMotionAt(pitch.swingAngle,u,true))}
   if(t>=1){if(pitch.contact)beginBattedBall();else{playGlovePop(pitch.speedMph);state='waiting';ball.visible=false;$('calls').classList.remove('hidden');$('hint').textContent='請判決剛才這顆球是好球還是壞球'}}}
  else if(state==='batted'){
