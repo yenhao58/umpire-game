@@ -2806,9 +2806,22 @@ function showRecordedFieldReplayFrame(progress,angle=0){
  }
  // 第一台：原判實況；第二台：壘線斜側；第三台：壘包／跑者腳邊低角度。
  // 這三台相機觀察的是「同一組每幀記錄的物件」：沒有重新擲骰或重新模擬結果。
- applyReplayVector(fieldCamera.position,a.cameraPosition,b.cameraPosition,mix);
- applyReplayVector(fieldCamera.rotation,a.cameraRotation,b.cameraRotation,mix);
- fieldCamera.zoom=1.42;fieldCamera.updateProjectionMatrix();activeCamera=fieldCamera;
+ const camPos=new THREE.Vector3(),camRot=new THREE.Euler();
+ applyReplayVector(camPos,a.cameraPosition,b.cameraPosition,mix);
+ applyReplayVector(camRot,a.cameraRotation,b.cameraRotation,mix);
+ const lastProgress=fieldCamera.userData.replayProgress;
+ if(lastProgress===undefined||progress<lastProgress-.01||angle!==0){
+  fieldCamera.position.copy(camPos);fieldCamera.rotation.copy(camRot);
+ }else{
+  fieldCamera.position.lerp(camPos,.32);
+  for(const axis of ['x','y','z']){
+   let delta=camRot[axis]-fieldCamera.rotation[axis];
+   delta=Math.atan2(Math.sin(delta),Math.cos(delta));
+   fieldCamera.rotation[axis]+=delta*.32;
+  }
+ }
+ fieldCamera.userData.replayProgress=progress;
+ fieldCamera.zoom=1.18;fieldCamera.updateProjectionMatrix();activeCamera=fieldCamera;
  if(isAirPlay(fieldPlay)){
   ball.scale.setScalar(1.08);
   // 牆頂碰撞可能發生在兩幀之間，依同一顆球已保存的軌跡參數取樣。
@@ -3137,6 +3150,7 @@ function animateFieldCoach(seconds){
 }
 let retrievePlay=null;
 function startFieldChallenge(){
+ lastReviewAngle=-1;fieldCamera.userData.replayProgress=undefined;
  const {value,challenger}=pendingFieldDecision;
  if(!challenger){finishFieldCall();return}
  fieldChallenges++;state='field-challenge';elapsed=0;ball.visible=false;
@@ -3691,6 +3705,7 @@ pitcher.legs[0].rotation.x=Math.sin(t*Math.PI)*.65;catcher.arms[0].rotation.x=-.
   const hold=air ? .5 : .25;
   const detailDuration=(detail.end-detail.start)/detailRate+hold;
   const angle=elapsed<firstDuration?0:elapsed<firstDuration+detailDuration?1:2;
+  if(angle!==lastReviewAngle){if(lastReviewAngle>=0)fadeReplayCut();lastReviewAngle=angle}
   const local=elapsed-firstDuration-(angle-1)*detailDuration;
   let time=angle===0?opening.start+elapsed*rate:Math.min(detail.end,detail.start+local*detailRate);
   if(angle===2&&air)time=Math.min(time,opening.event);
@@ -3699,7 +3714,7 @@ pitcher.legs[0].rotation.x=Math.sin(t*Math.PI)*.65;catcher.arms[0].rotation.x=-.
   $('fieldReviewStatus').textContent=['① 原判視角','② '+labels[0],'③ '+labels[1]][angle];
   $('fieldReviewTiming').textContent=angle===2&&air&&time===opening.event?'關鍵瞬間定格':(angle===0?rate:detailRate)+' 倍速';
   if(elapsed>=firstDuration+detailDuration*2){
-   if(firstBaseReview){state='field-split-review';elapsed=0;showSplitReview()}else showFieldReviewVerdict();
+   if(firstBaseReview){fadeReplayCut();state='field-split-review';elapsed=0;showSplitReview()}else showFieldReviewVerdict();
   }
  }
  else if(state==='field-split-review'){
@@ -3792,6 +3807,14 @@ function animateFieldVerdict(seconds){
  if(!verdictUmpire)return;
  signalPose(verdictUmpire,fieldPlay.truth,seconds,verdictCamera);
 }
+const replayFade=document.createElement('div');
+replayFade.style.cssText='position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:9;transition:opacity .16s ease';
+document.body.appendChild(replayFade);
+let lastReviewAngle=-1;
+function fadeReplayCut(){
+ replayFade.style.opacity='.88';
+ setTimeout(()=>{replayFade.style.opacity='0'},170);
+}
 const reviewFootCamera=new THREE.PerspectiveCamera(42,1,.05,310);
 const reviewGloveCamera=new THREE.PerspectiveCamera(42,1,.05,310);
 function showSplitReview(){
@@ -3816,9 +3839,11 @@ function renderSplitReview(){
   ['reviewFootView',reviewFootCamera,-2.7,.62,1.7,.16],
   ['reviewGloveView',reviewGloveCamera,-2.4,1.48,2.14,1.04]
  ]){
-  cam.position.set(base.x+x,y,base.z+z);if(cam===reviewGloveCamera)cam.lookAt(firstMan.glove.getWorldPosition(new THREE.Vector3()));
+  cam.position.set(base.x+x,y,base.z+z);
+  if(cam===reviewGloveCamera)cam.lookAt(base.x-.30,1.02,base.z+.18);
   else cam.lookAt(base.x+.16,aimY,base.z+.16);
-  cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();
+  const targetEl=$(id);
+  cam.aspect=Math.max(.4,targetEl.clientWidth/Math.max(1,targetEl.clientHeight));cam.updateProjectionMatrix();
   activeCamera=cam;renderer.render(scene,cam);
   const target=$(id),source=renderer.domElement;
   const width=Math.min(720,target.clientWidth),height=Math.min(540,target.clientHeight);
