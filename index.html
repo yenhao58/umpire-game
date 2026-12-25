@@ -2821,7 +2821,7 @@ function beginBattedBall(){
  contactRunner.group.visible=true;
  if(umpireRole!=='plate'){$('roleTag').textContent=`📍 ${ROLE_NAMES[fieldPlay.umpireRole]}｜擊球判決`;$('fieldLegend').classList.remove('hidden')}
  $('calls').classList.add('hidden');$('hint').textContent=umpireRole==='plate'?'打者擊球！留在本壘觀看守備與跑壘':'打者擊球！留意界線、外野牆與跑者進壘時機';
- batter.group.visible=false;catcher.group.visible=true;zone.visible=false;edges.visible=false;ball.visible=true;ball.scale.setScalar(isWingFenceView()?.95:1.18);ball.position.copy(battedBallAt(fieldPlay,0));
+ batter.group.visible=false;catcher.group.visible=true;zone.visible=false;edges.visible=false;ball.visible=true;ball.scale.setScalar(1);ball.position.copy(battedBallAt(fieldPlay,0));
  if(isWingFenceView())positionWingFenceCoverage(0,ball.position);
  // 錄下「實際演出」的 3D 姿勢與攝影機，不會在挑戰時另生一個假想的接球畫面。
  fieldPlay.replayFrames=[];captureFieldReplayFrame();
@@ -2889,7 +2889,7 @@ function showRecordedFieldReplayFrame(progress,angle=0){
  fieldCamera.userData.replayProgress=progress;
  fieldCamera.zoom=1.18;fieldCamera.updateProjectionMatrix();activeCamera=fieldCamera;
  if(isAirPlay(fieldPlay)){
-  ball.scale.setScalar(.95);
+  ball.scale.setScalar(1);
   // 牆頂碰撞可能發生在兩幀之間，依同一顆球已保存的軌跡參數取樣。
   ball.position.copy(battedBallAt(fieldPlay,clamp(progress,0,1)));
   if(angle===0){fieldCamera.zoom=1;fieldCamera.updateProjectionMatrix();return}
@@ -3309,7 +3309,7 @@ const baseballCanvas=document.createElement('canvas');baseballCanvas.width=256;b
  }
 }
 const baseballTexture=new THREE.CanvasTexture(baseballCanvas);baseballTexture.encoding=THREE.sRGBEncoding;
-const ball=mesh(new THREE.SphereGeometry(BALL_RADIUS,24,18),new THREE.MeshPhongMaterial({map:baseballTexture,shininess:34,specular:0x888888,emissive:0x8a8272,emissiveIntensity:.32}));ball.visible=false;ball.castShadow=true;
+const ball=mesh(new THREE.SphereGeometry(BALL_RADIUS,24,18),new THREE.MeshPhongMaterial({map:baseballTexture,shininess:34,specular:0x888888,emissive:0xa79c86,emissiveIntensity:.55}));ball.visible=false;ball.castShadow=true;
 let lastBallPosition=ball.position.clone();
 const ballShadow=mesh(new THREE.CircleGeometry(.17,20),
  new THREE.MeshBasicMaterial({color:0x07130d,transparent:true,opacity:.34,depthWrite:false}));
@@ -3319,14 +3319,31 @@ ballTrailGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(
 const ballTrail=new THREE.Line(ballTrailGeo,new THREE.LineBasicMaterial({color:0xffe9a8,transparent:true,opacity:.58,depthWrite:false}));
 ballTrail.frustumCulled=false;ballTrail.visible=false;scene.add(ballTrail);
 const ballTrailHistory=[];
+let outfieldZoom=1;
+function updateOutfieldTracking(){
+ const air=fieldPlay&&['line','fence'].includes(fieldPlay.kind)&&['first','third'].includes(umpireRole);
+ if(!air||activeCamera!==fieldCamera||!['batted','field-waiting','field-challenge','field-split-review'].includes(state)){
+  outfieldZoom=1;return;
+ }
+ const r=Math.hypot(ball.position.x,ball.position.z);
+ const t=clamp((r-30)/28,0,1),ease=t*t*(3-2*t);
+ const target=1+ease*(fieldPlay.kind==='fence'?4.2:3.0);
+ outfieldZoom+=(target-outfieldZoom)*.14;
+ fieldCamera.zoom=outfieldZoom;fieldCamera.updateProjectionMatrix();
+ if(ease>0.02){
+  const endX=Number.isFinite(fieldPlay.endX)?fieldPlay.endX:ball.position.x;
+  const endZ=Number.isFinite(fieldPlay.endZ)?fieldPlay.endZ:ball.position.z;
+  fieldCamera.lookAt(
+   lerp(ball.position.x,endX,.30*ease),
+   Math.max(.7,lerp(ball.position.y,fieldPlay.kind==='fence'?3.5:1.2,.25*ease)),
+   lerp(ball.position.z,endZ,.30*ease));
+ }
+}
 function updateBallTrail(){
  const show=ball.visible&&['batted','field-retrieve','field-challenge','field-split-review'].includes(state);
  if(show){
-  // 外野暗＋黑白座椅會吃球：依距離維持球在螢幕上約 5-6px，遠了自動放大、近了回到原尺寸。
-  const dist=activeCamera.position.distanceTo(ball.position);
-  const worldFor6px=4.6*2*dist*Math.tan(activeCamera.fov*Math.PI/360)/Math.max(1,innerHeight);
-  const base=isWingFenceView()||fieldPlay?.kind==='fence'?.95:1.18;
-  ball.scale.setScalar(clamp(worldFor6px/(2*BALL_RADIUS),base,9));
+  ball.scale.setScalar(1);
+  updateOutfieldTracking();
  }
  if(!show){ballTrail.visible=false;ballTrailHistory.length=0;return}
  const last=ballTrailHistory[ballTrailHistory.length-1];
