@@ -199,7 +199,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #facc15;outline-offs
 <body>
 <div id="stage"></div>
 <div id="loadStatus" role="status" aria-live="polite"><div class="load-card"><div class="load-ball">⚾</div><h2 id="loadTitle">台北大巨蛋球場載入中</h2><p id="loadMessage">正在啟動 3D 場景，手機第一次開啟可能需要幾秒鐘…</p><button id="loadRetry" type="button" onclick="location.reload()">重新載入遊戲</button></div></div>
-<div class="hud"><div class="top"><div class="banner">⚾ 台北大巨蛋｜3D 主審 ABS 模擬器</div><div class="score-strip" aria-label="棒球記分板"><strong id="inning">1局上</strong><div class="count-bso"><span class="count-cell">B <b id="balls">0</b><span id="ballLights" class="count-lamps ball-lamps" aria-label="壞球綠燈"><i></i><i></i><i></i></span></span><span class="count-cell">S <b id="strikes">0</b><span id="strikeLights" class="count-lamps strike-lamps" aria-label="好球黃燈"><i></i><i></i></span></span><span class="count-cell">O <b id="outs" class="out-count">0</b></span></div><div class="mini-bases" aria-label="一二三壘跑者"><span class="mini-base third" id="base3" title="三壘"></span><span class="mini-base second" id="base2" title="二壘"></span><span class="mini-base first" id="base1" title="一壘"></span></div><strong id="score">客 0：0 主</strong></div><div class="stats"><div>信任度：<span id="trust">100</span></div><div>投球數：<span id="left">0</span></div><div>總複核：<span id="challengeCount">0</span></div><div>判決正確率：<span id="accuracy">—</span></div><div>難度：<span id="level">普通</span></div><label for="umpireView">主審站位：<select id="umpireView" aria-label="切換主審攝影機站位"><option value="slot">Slot（靠打者側）</option><option value="center">正後方（校正）</option></select></label><label for="catcherMode">捕手：<select id="catcherMode" aria-label="切換捕手透明度"><option value="ghost" selected>半透明</option><option value="solid">正常</option></select></label><label for="batterHand">打者慣用手：<select id="batterHand" aria-label="設定右打左打或交替"><option value="right" selected>右打</option><option value="left">左打</option><option value="auto">左右輪替</option></select></label></div><div class="hint" id="hint">邊緣好壞球有機會觸發 ABS 挑戰</div></div><div class="bottom"><div id="setup" class="setup"><label for="difficulty">難度</label><select id="difficulty"><option value="easy">新手</option><option value="normal" selected>普通</option><option value="hard">專家</option></select><span id="handLabel" aria-label="目前打者慣用手">右打</span><button class="primary" id="pitch">⚾ 投球</button></div><div id="calls" class="hidden"><button class="strike" id="callStrike">👍 好球 STRIKE</button><button class="ball" id="callBall">👎 壞球 BALL</button></div></div></div>
+<div class="hud"><div class="top"><div class="banner">⚾ 台北大巨蛋｜3D 主審 ABS 模擬器</div><div class="score-strip" aria-label="棒球記分板"><strong id="inning">1局上</strong><div class="count-bso"><span class="count-cell">B <b id="balls">0</b><span id="ballLights" class="count-lamps ball-lamps" aria-label="壞球綠燈"><i></i><i></i><i></i></span></span><span class="count-cell">S <b id="strikes">0</b><span id="strikeLights" class="count-lamps strike-lamps" aria-label="好球黃燈"><i></i><i></i></span></span><span class="count-cell">O <b id="outs" class="out-count">0</b></span></div><div class="mini-bases" aria-label="一二三壘跑者"><span class="mini-base third" id="base3" title="三壘"></span><span class="mini-base second" id="base2" title="二壘"></span><span class="mini-base first" id="base1" title="一壘"></span></div><strong id="score">客 0：0 主</strong></div><div class="stats"><div>信任度：<span id="trust">100</span></div><div>投球數：<span id="left">0</span></div><div>總複核：<span id="challengeCount">0</span></div><div>判決正確率：<span id="accuracy">—</span></div><div>難度：<span id="level">普通</span></div><label for="umpireView">主審站位：<select id="umpireView" aria-label="切換主審攝影機站位"><option value="slot">Slot（靠打者側）</option><option value="center">正後方（校正）</option></select></label><label for="catcherMode">捕手：<select id="catcherMode" aria-label="切換捕手透明度"><option value="ghost" selected>半透明</option><option value="solid">正常</option></select></label><label for="batterHand">打者慣用手：<select id="batterHand" aria-label="設定右打左打或交替"><option value="right" selected>右打</option><option value="left">左打</option><option value="auto">左右輪替</option></select></label></div><div class="hint" id="hint">明顯誤判必定觸發 ABS 挑戰，邊緣球看球員把握</div></div><div class="bottom"><div id="setup" class="setup"><label for="difficulty">難度</label><select id="difficulty"><option value="easy">新手</option><option value="normal" selected>普通</option><option value="hard">專家</option></select><span id="handLabel" aria-label="目前打者慣用手">右打</span><button class="primary" id="pitch">⚾ 投球</button></div><div id="calls" class="hidden"><button class="strike" id="callStrike">👍 好球 STRIKE</button><button class="ball" id="callBall">👎 壞球 BALL</button></div></div></div>
 <button id="hudToggle" class="hud-toggle" type="button" aria-label="開啟遊戲設定與統計" aria-expanded="false">⚙</button>
 <div id="pitchMeta" class="pitch-meta hidden" aria-live="polite"><div class="pitch-data"><span>本球球種</span><strong id="pitchTypeLabel">四縫線</strong></div><div class="pitch-separator"></div><div class="pitch-data"><span>模擬球速</span><strong id="pitchSpeedLabel">94 <em>mph</em></strong></div></div>
 <div id="pitchCountdown" class="pitch-countdown hidden" aria-hidden="true">3</div>
@@ -207,7 +207,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #facc15;outline-offs
 <div id="reviewBall" class="review-ball hidden" aria-hidden="true"><svg viewBox="0 0 220 220" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="baseballShade" cx="31%" cy="27%" r="77%"><stop offset="0" stop-color="#fffefa"/><stop offset=".55" stop-color="#f1f0ec"/><stop offset=".87" stop-color="#d8d9d8"/><stop offset="1" stop-color="#8b979a"/></radialGradient><clipPath id="baseballClip"><circle cx="110" cy="110" r="105"/></clipPath></defs><circle cx="110" cy="110" r="105" fill="url(#baseballShade)"/><g clip-path="url(#baseballClip)" fill="none" stroke="#b22f39" stroke-width="3.4"><path d="M34 -3 C155 45 142 146 226 203"/><path d="M-8 43 C83 78 67 183 181 237"/></g><g clip-path="url(#baseballClip)" fill="none" stroke="#b22f39" stroke-width="2"><path d="M54 6l-9 11m26 4l-12 12m29 5L74 49m28 8L87 71m22 12L91 96m20 14l-20 12m21 15l-15 13m24 14l-11 14m23 12l-8 13m27 10l-9 13"/><path d="M3 55L15 66m-7 13l19 9m-7 17l21 5m-8 20l21 0m-9 22l22-6m-6 22l22-10m-4 22l21-14m-1 25l18-16m5 24l17-19"/></g></svg></div>
 <label id="qualityPicker" class="quality-picker" for="qualityMode">畫質 <select id="qualityMode" aria-label="畫質設定"><option value="sharp" selected>清晰</option><option value="balanced">省電</option></select></label>
 <div id="fieldLegend" class="field-legend hidden">左右線 335 呎 · 中外野 400 呎｜白線與黃標竿屬界內</div>
-<div id="roleGate" class="role-gate"><div class="role-card"><h1>⚾ 台北大巨蛋｜裁判執法任務</h1><p>打者隨機選球。主審判好壞球，擊球後從本壘觀察壘審手勢。一、三壘審負責界內外、全壘打及壘包攻防。二壘審玩法暫停。</p><label for="roleSelect">本場擔任哪一位裁判（固定執法三局）？</label><select id="roleSelect"><option value="plate">本壘主審｜好壞球、ABS、觀看守備</option><option value="first">一壘審｜右線界內外、全壘打、壘包攻防</option><option value="third">三壘審｜左線界內外、全壘打、壘包攻防</option></select><button id="roleConfirm" type="button">進入球場執法</button><div class="rule-note">每隊可挑戰 2 次，失敗才扣次數。壘審誤判必重播，次數用完由裁判組複核。</div></div></div>
+<div id="roleGate" class="role-gate"><div class="role-card"><h1>⚾ 台北大巨蛋｜裁判執法任務</h1><p>打者隨機選球。主審判好壞球，擊球後從本壘觀察壘審手勢。一、三壘審負責界內外、全壘打及壘包攻防。二壘審玩法暫停。</p><label for="roleSelect">本場擔任哪一位裁判（固定執法三局）？</label><select id="roleSelect"><option value="plate">本壘主審｜好壞球、ABS、觀看守備</option><option value="first">一壘審｜右線界內外、全壘打、壘包攻防</option><option value="third">三壘審｜左線界內外、全壘打、壘包攻防</option></select><button id="roleConfirm" type="button">進入球場執法</button><div class="rule-note">每隊可挑戰 2 次，失敗才扣次數；主審明顯誤判且仍有次數時必定 ABS 挑戰。壘審誤判必重播，次數用完由裁判組複核。</div></div></div>
 <div id="outfieldBallDot" class="hidden" aria-hidden="true"></div>
 <div id="homerRundown" class="homer-rundown hidden" role="status"><strong>全壘打</strong><span id="homerShot">打者繞壘</span></div>
 <div id="roleTag" class="role-tag hidden">本壘主審</div><button id="changeRole" class="switch-role hidden" type="button">⇄ 更換職位</button>
@@ -2179,25 +2179,31 @@ const lerp=(a,b,t)=>a+(b-a)*t;const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));con
 function closestDistance(x,y){const dx=Math.max(ZONE.xMin-x,0,x-ZONE.xMax),dy=Math.max(ZONE.yMin-y,0,y-ZONE.yMax);return Math.hypot(dx,dy)}
 // ABS 採球體與矩形好球帶相交判定，球心即使在框外，只要球皮擦線（含四角）仍是好球。
 function isStrike(x,y){return closestDistance(x,y)<=BALL_RADIUS+1e-10}
-// 以球皮距「好球／壞球分界」的最近距離判斷是否為邊緣球，而非只看球心是否在框內。
-const CHALLENGE_EDGE_METERS=.085;
+// 以球皮距「好球／壞球分界」的最近距離判斷誤判有多明顯，而非只看球心是否在框內。
+// 距分界 4 公分以上的誤判，球員在場上看得出來；只要該隊還有挑戰次數，就必定拍頭。
+const OBVIOUS_MISS_METERS=.04;
+// 判對時只有幾乎壓線的球才可能被誤挑戰，離分界 2 公分以上就沒人會浪費次數。
+const MISTAKEN_CHALLENGE_EDGE_METERS=.02;
 function distanceFromStrikeBoundary(x,y){
  const outside=closestDistance(x,y);
  if(outside>0)return Math.abs(outside-BALL_RADIUS);
  const inside=Math.min(x-ZONE.xMin,ZONE.xMax-x,y-ZONE.yMin,ZONE.yMax-y);
  return BALL_RADIUS+inside;
 }
-// 打者只能挑戰主審判的好球；投捕只能挑戰主審判的壞球。邊緣越接近，發動機率越高。
+// 打者只能挑戰主審判的好球；投捕只能挑戰主審判的壞球。
+// 誤判越明顯，挑戰機率越高；明顯誤判必定挑戰。判對時只剩壓線球有少量誤挑戰。
 function battingTeam(){return halfInning%2?'away':'home'}
 function teamForChallenger(side){return side==='batter'?battingTeam():(battingTeam()==='away'?'home':'away')}
 function hasChallenge(side){return challengeStock[teamForChallenger(side)]>0}
 function chooseChallenger(p,roll=Math.random()){
- const gap=distanceFromStrikeBoundary(p.x,p.y);
- if(gap>CHALLENGE_EDGE_METERS)return null;
  const side=p.call?'batter':'battery';if(!hasChallenge(side))return null;
- // 模擬球員只在高度懷疑主審誤判時才拍頭，無把握時少量誤挑戰。
- const wrong=p.call!==p.zoneStrike,near=gap/CHALLENGE_EDGE_METERS;
- const chance=wrong?.96-.16*near:.13-.07*near;
+ const gap=distanceFromStrikeBoundary(p.x,p.y),wrong=p.call!==p.zoneStrike;
+ // 明顯誤判不用擲機率：紅中判壞球、離譜外角判好球，球員一定拍頭。
+ if(wrong&&gap>=OBVIOUS_MISS_METERS)return side;
+ // 壓線附近的誤判，離分界越遠球員越有把握，機率由 72% 線性升到 100%。
+ // 判對時反過來：只有幾乎壓線才有最高 10% 的誤挑戰，稍離分界就沒人挑戰。
+ const chance=wrong?.72+.28*gap/OBVIOUS_MISS_METERS
+   :gap<MISTAKEN_CHALLENGE_EDGE_METERS?.10*(1-gap/MISTAKEN_CHALLENGE_EDGE_METERS):0;
  return roll<chance?side:null;
 }
 function makeTarget(c){if(Math.random()<c.edge){const edge=Math.floor(Math.random()*4),margin=rnd(-.11,.11);if(edge===0)return{x:ZONE.xMin+margin,y:rnd(ZONE.yMin-.08,ZONE.yMax+.08)};if(edge===1)return{x:ZONE.xMax+margin,y:rnd(ZONE.yMin-.08,ZONE.yMax+.08)};if(edge===2)return{x:rnd(ZONE.xMin-.08,ZONE.xMax+.08),y:ZONE.yMin+margin};return{x:rnd(ZONE.xMin-.08,ZONE.xMax+.08),y:ZONE.yMax+margin}}return{x:rnd(-.52,.52),y:rnd(.2,1.42)}}
