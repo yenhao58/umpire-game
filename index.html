@@ -3378,7 +3378,7 @@ function positionAbsReplayCamera(u){
 function updateAbsViewCamera(zoom,focusBlend){
  // 推近特寫：斜側面看球與好球帶平面，球在左、淡粉半透明平面在右，背景是紅土與看台（無球員擋畫面）。
  const k=clamp(1.95/Math.max(.6,zoom),.55,1.9);
- const close=[1.82*k,(pitch?pitch.y:zoneCenter)+.18,1.40*k];
+ const close=[1.55*k,(pitch?pitch.y:zoneCenter)+.12,2.20*k];
  const far=[0,1.78,-3.15];
  absViewCamera.fov=isPortraitPhone()?54:46;
  absViewCamera.position.set(lerp(far[0],close[0],focusBlend),lerp(far[1],close[1],focusBlend),lerp(far[2],close[2],focusBlend));
@@ -3816,7 +3816,7 @@ pitcher.legs[0].rotation.x=Math.sin(t*Math.PI)*.65;catcher.arms[0].rotation.x=-.
  }
  else if(state==='zoom'){
   elapsed+=dt;const u=clamp(elapsed/1.6,0,1),ease=u*u*(3-2*u);
-  ball.scale.setScalar(lerp(1,2.30,ease));
+  ball.scale.setScalar(lerp(1,1.70,ease));
   updateAbsViewCamera(lerp(1,inspectZoom,ease),ease);
   if(u>=1)revealVerdict();
  }
