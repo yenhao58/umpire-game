@@ -291,10 +291,11 @@ const optimalPixelRatio=()=>{
 const BASE_DISTANCE=27.432,BASE_AXIS=BASE_DISTANCE/Math.SQRT2;
 const LINE_HALF=.08, RAIL_TOP=3.64, WALL_T=.91;
 const POLE_DISTANCE=102.108,POLE_AXIS=POLE_DISTANCE/Math.SQRT2,OUTFIELD_WALL_HEIGHT=3.5;
-const OUTFIELD_PROFILE=[[-POLE_AXIS,-POLE_AXIS],[-60,-87],[-41,-105],[-20,-118],[0,-121.92],[20,-118],[41,-105],[60,-87],[POLE_AXIS,-POLE_AXIS]];
-const BASE_POSITIONS=[{x:BASE_AXIS,z:-BASE_AXIS},{x:0,z:-2*BASE_AXIS},{x:-BASE_AXIS,z:-BASE_AXIS}];
+const OUTFIELD_PROFILE=[[-POLE_AXIS,PLATE_HALF-POLE_AXIS],[-60,-87],[-41,-105],[-20,-118],[0,-121.92],[20,-118],[41,-105],[60,-87],[POLE_AXIS,PLATE_HALF-POLE_AXIS]];
+// 壘包中心：90呎量到壘包靠界線的後角，包身在界內、界線沿包的界外側邊通過。
+const BASE_POSITIONS=[{x:BASE_AXIS-.2695,z:PLATE_HALF-BASE_AXIS},{x:0,z:PLATE_HALF-2*BASE_AXIS},{x:-BASE_AXIS+.2695,z:PLATE_HALF-BASE_AXIS}];
 const MOUND_Z=-18.44;
-function outfieldWallZ(x){const v=Math.abs(x),pts=OUTFIELD_PROFILE.filter(p=>p[0]>=0);for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(v<=b[0])return a[1]+(b[1]-a[1])*(v-a[0])/(b[0]-a[0]);}return -POLE_AXIS;}
+function outfieldWallZ(x){const v=Math.abs(x),pts=OUTFIELD_PROFILE.filter(p=>p[0]>=0);for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(v<=b[0])return a[1]+(b[1]-a[1])*(v-a[0])/(b[0]-a[0]);}return PLATE_HALF-POLE_AXIS;}
 const MAX_PITCHES=30;
 let trust=100,left=MAX_PITCHES,correct=0,total=0,streak=0,bestStreak=0,errors=[],history=[],challengedCount=0,upheldCount=0,overturnedCount=0,state='idle',pitch=null,elapsed=0,lastTime=0,activeCamera;
 let balls=0,strikes=0,outs=0,halfInning=1,awayRuns=0,homeRuns=0,walks=0,strikeouts=0,pendingSideChange=false;
@@ -563,13 +564,13 @@ function positionThirdBaseCoverage(progress=0,play=fieldPlay){
  fieldCamera.updateMatrixWorld();
 }
 // FAIR／FOUL 判決沿白線取位，視線從本壘轉向落點與標竿。
-// 一壘線：x=-z；三壘線：x=z。相機全程連續位移，避免瞬間切鏡。
+// 界線交於本壘板尖 (0,PLATE_HALF)：|x|+z=PLATE_HALF。相機全程連續位移，避免瞬間切鏡。
 function positionFoulLineCoverage(side,play,progress=0){
  const u=clamp(progress,0,1),ease=u*u*(3-2*u);
  const start=wingUmpireStart(side);
  const onLine=wingUmpireAirEnd(side,play?.kind);
  const aimStart={x:side*1.0,y:1.06,z:-1.0};
- const pole={x:side*POLE_AXIS,z:-POLE_AXIS};
+ const pole={x:side*POLE_AXIS,z:PLATE_HALF-POLE_AXIS};
  const landX=Number.isFinite(play?.endX)?play.endX:side*POLE_AXIS*.86;
  const landZ=Number.isFinite(play?.endZ)?play.endZ:-POLE_AXIS*.86;
  const aimEnd={x:lerp(landX,pole.x,.50),y:play?.kind==='fence'?8.2:4.5,z:lerp(landZ,pole.z,.50)};
@@ -696,9 +697,9 @@ function createCanvasFallbackRenderer(){
   for(let i=0;i<7;i++){polygon([[-width*.2,height*(.43+i*.09)],[width*1.2,height*(.43+i*.09)],[width*1.2,height*(.47+i*.09)],[-width*.2,height*(.47+i*.09)]],i%2?'rgba(112,48,28,.30)':'rgba(214,132,92,.22)')}
   // 2D 相容畫面採相同的測距模型：鑽石狀外野、真實壘距、連續界線和黃色標竿。
   // 壘審鏡頭在內野扇形內側；避免投影鏡頭背後的頂點形成巨大扭曲三角形。
-  if(activeCamera!==fieldCamera)polygon([proj(0,.016,0),...OUTFIELD_PROFILE.map(([x,z])=>{const r=Math.hypot(x,z),k=(r-4.7)/r;return proj(x*k,.016,z*k)})],'#357a49');
+  if(activeCamera!==fieldCamera)polygon([proj(0,.016,PLATE_HALF),...OUTFIELD_PROFILE.map(([x,z])=>{const r=Math.hypot(x,z-PLATE_HALF),k=(r-4.7)/r;return proj(x*k,.016,PLATE_HALF+(z-PLATE_HALF)*k)})],'#357a49');
   // 大巨蛋內野採人工草皮，不能再用整片紅土扇形和交叉紅土壘線。
-  const fan=[[0,.03,0]];for(let i=0;i<=40;i++){const a=-Math.PI/4-i*Math.PI/2/40;fan.push([28.96*Math.cos(a),.03,28.96*Math.sin(a)])}
+  const fan=[[0,.03,PLATE_HALF]];for(let i=0;i<=40;i++){const a=-Math.PI/4-i*Math.PI/2/40;fan.push([28.96*Math.cos(a),.03,PLATE_HALF+28.96*Math.sin(a)])}
   if(activeCamera!==fieldCamera)polygon(fan.map(v=>proj(...v)),'#3d7a4e');
   // 與3D場景使用相同尺寸的五角形本壘：17吋=0.4318公尺，而非固定的4像素小菱形。
   if(activeCamera!==fieldCamera){
@@ -715,7 +716,7 @@ function createCanvasFallbackRenderer(){
     segment(proj(inner,.06,BOX_HALF_LENGTH),proj(outer,.06,BOX_HALF_LENGTH),chalkColor,chalkWidth);
     segment(proj(inner,.06,-BOX_HALF_LENGTH),proj(inner,.06,BOX_HALF_LENGTH),chalkColor,chalkWidth);
     segment(proj(outer,.06,-BOX_HALF_LENGTH),proj(outer,.06,BOX_HALF_LENGTH),chalkColor,chalkWidth);
-    segment(proj(sign*.5461,.06,PLATE_HALF+.07),proj(sign*.5461,.06,activeCamera===camera?2.20:2.60),chalkColor,chalkWidth);
+    segment(proj(sign*.5461,.06,PLATE_HALF+.07),proj(sign*.5461,.06,2.654),chalkColor,chalkWidth);
    }
    const homePlatePoints=[[-PLATE_HALF,.07,-PLATE_HALF],[PLATE_HALF,.07,-PLATE_HALF],[PLATE_HALF,.07,0],[0,.07,PLATE_HALF],[-PLATE_HALF,.07,0]];
    polygon(homePlatePoints.map(v=>proj(...v)),'#d7d4c7','#34302c',Math.max(1.2,width*.0014));
@@ -739,10 +740,11 @@ function createCanvasFallbackRenderer(){
   }
   for(const sign of [-1,1]){
    if(activeCamera===fieldCamera&&umpireRole!=='second'&&sign!==(umpireRole==='first'?1:-1))continue;
-   const homeLine={x:sign*PLATE_HALF,z:-PLATE_HALF},bag=BASE_POSITIONS[sign===1?0:2],pole={x:sign*POLE_AXIS,z:-POLE_AXIS};
-   // 壘線直接從本壘穿過一、三壘延伸到黃色標竿；即使前半段在攝影機後方仍顯示外野段。
-   chalkSegment(homeLine,bag,Math.max(4,width*.0058));
-   chalkSegment(bag,pole,Math.max(4,width*.0058));
+   const apex={x:0,z:PLATE_HALF},boxInner={x:sign*(PLATE_HALF+.1524),z:-.1524},boxFront={x:sign*(PLATE_HALF+BOX_HALF_LENGTH),z:-BOX_HALF_LENGTH},pole={x:sign*POLE_AXIS,z:PLATE_HALF-POLE_AXIS};
+   // 界線是本壘板後緣斜邊的延伸，兩線交於板尖；粉筆不穿過打擊區，
+   // 從打擊區前緣再接續，沿一、三壘包界外側邊直達標竿。
+   chalkSegment(apex,boxInner,Math.max(4,width*.0058));
+   chalkSegment(boxFront,pole,Math.max(4,width*.0058));
    if(inFront(pole.x,.11,pole.z)){
     const foot=proj(pole.x,.11,pole.z),top=proj(pole.x,22,pole.z);
     segment(foot,top,'#ffdf26',Math.max(4,width*.008));
@@ -815,7 +817,7 @@ function createCanvasFallbackRenderer(){
   const y=height*.59,x=width*.5;
   ctx.fillStyle='#193545';ctx.fillRect(0,0,width,height);
   if(p.kind==='line'){
-   const off=(Math.abs(b.x)+b.z)/Math.SQRT2;
+   const off=(Math.abs(b.x)+b.z-PLATE_HALF)/Math.SQRT2;
    ctx.fillStyle='#246342';ctx.fillRect(0,0,width,height);
    ctx.fillStyle='#faf8ea';ctx.fillRect(x-LINE_HALF*scale,0,2*LINE_HALF*scale,height);
    const bx=x+p.side*off*scale;
@@ -884,29 +886,29 @@ foulSurfaceTexture.anisotropy=8;
 const ground=mesh(new THREE.PlaneGeometry(330,350),
  new THREE.MeshLambertMaterial({map:foulSurfaceTexture,color:0xa79a90}));
 ground.rotation.x=-Math.PI/2;ground.position.z=-38;ground.receiveShadow=true;
-const fairShape=new THREE.Shape();fairShape.moveTo(0,0);
+const fairShape=new THREE.Shape();fairShape.moveTo(0,-PLATE_HALF);
 for(const [wx,wz] of [...OUTFIELD_PROFILE].reverse()){
- const r=Math.hypot(wx,wz),inner=(r-4.7)/r;
- fairShape.lineTo(wx*inner,-wz*inner);
+ const r=Math.hypot(wx,wz-PLATE_HALF),inner=(r-4.7)/r;
+ fairShape.lineTo(wx*inner,-(PLATE_HALF+(wz-PLATE_HALF)*inner));
 }
 fairShape.closePath();
 const fairTexture=turfTexture.clone();fairTexture.repeat.set(.18,.18);fairTexture.needsUpdate=true;
 const fairTerritory=mesh(new THREE.ShapeGeometry(fairShape),
- new THREE.MeshLambertMaterial({map:fairTexture,color:0xb4c2b4,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1}));
+ new THREE.MeshLambertMaterial({map:fairTexture,color:0xb4c2b4,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1}));
 fairTerritory.rotation.x=-Math.PI/2;fairTerritory.position.y=.012;fairTerritory.receiveShadow=true;fairTerritory.frustumCulled=false;
 // 內野扇形：95 呎（28.96 m）草皮弧內略亮，壘間只有淡淡磨損帶，
 // 人工草皮沒有紅土壘線；白色弧線貼地畫，不做浮起的管子。
 const INFIELD_ARC=28.96;
 {
- const infieldShape=new THREE.Shape();infieldShape.moveTo(0,0);
+ const infieldShape=new THREE.Shape();infieldShape.moveTo(0,-PLATE_HALF);
  for(let i=0;i<=56;i++){
   const a=Math.PI/4+i*Math.PI/2/56;
-  infieldShape.lineTo(Math.cos(a)*INFIELD_ARC,Math.sin(a)*INFIELD_ARC);
+  infieldShape.lineTo(Math.cos(a)*INFIELD_ARC,Math.sin(a)*INFIELD_ARC-PLATE_HALF);
  }
  infieldShape.closePath();
  const infieldTexture=turfTexture.clone();infieldTexture.repeat.set(.20,.20);infieldTexture.needsUpdate=true;
  const infieldSkin=mesh(new THREE.ShapeGeometry(infieldShape),
-  new THREE.MeshLambertMaterial({map:infieldTexture,color:0xd6dfd0,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2}));
+  new THREE.MeshLambertMaterial({map:infieldTexture,color:0xd6dfd0,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:2}));
  infieldSkin.rotation.x=-Math.PI/2;infieldSkin.position.y=.017;infieldSkin.receiveShadow=true;infieldSkin.frustumCulled=false;
  const wornTurf=new THREE.MeshBasicMaterial({color:0x1e4d30,transparent:true,opacity:.28,depthWrite:false});
  // 磨損帶只留一→二、二→三壘間；本壘到一／三壘不畫，避免壓住界線與打擊區。
@@ -918,8 +920,8 @@ const INFIELD_ARC=28.96;
  const arcVertices=[],arcIndices=[];
  for(let i=0;i<=56;i++){
   const a=Math.PI/4+i*Math.PI/2/56,cos=Math.cos(a),sin=Math.sin(a);
-  arcVertices.push(cos*(INFIELD_ARC-.07),.026,-sin*(INFIELD_ARC-.07),
-   cos*(INFIELD_ARC+.07),.026,-sin*(INFIELD_ARC+.07));
+  arcVertices.push(cos*(INFIELD_ARC-.07),.026,PLATE_HALF-sin*(INFIELD_ARC-.07),
+   cos*(INFIELD_ARC+.07),.026,PLATE_HALF-sin*(INFIELD_ARC+.07));
   if(i<56){const v=i*2;arcIndices.push(v,v+1,v+2,v+1,v+3,v+2)}
  }
  const arcGeometry=new THREE.BufferGeometry();
@@ -986,16 +988,20 @@ for(let i=1;i<OUTFIELD_PROFILE.length;i++){
 }
 const foulLineMeshes=[];
 for(const side of [-1,1]){
+ const bag=BASE_POSITIONS[side===1?0:2];
  const base=mesh(new THREE.BoxGeometry(.381,.09,.381),white);
- base.position.set(side*BASE_AXIS,.065,-BASE_AXIS);base.rotation.y=Math.PI/4;base.castShadow=true;
+ base.position.set(bag.x,.065,bag.z);base.rotation.y=Math.PI/4;base.castShadow=true;
  const baseTop=mesh(new THREE.BoxGeometry(.335,.028,.335),white);
- baseTop.position.set(side*BASE_AXIS,.118,-BASE_AXIS);baseTop.rotation.y=Math.PI/4;
- const foulLine=groundStripe(side*PLATE_HALF,-PLATE_HALF,side*POLE_AXIS,-POLE_AXIS,.09,white,.036);
+ baseTop.position.set(bag.x,.118,bag.z);baseTop.rotation.y=Math.PI/4;
+ // 界線交於本壘板尖、沿板後緣斜邊延伸；打擊區內不畫粉筆，
+ // 出打擊區前緣後接續，貼著壘包界外側邊直達標竿。
+ const foulStub=groundStripe(0,PLATE_HALF,side*(PLATE_HALF+.1524),-.1524,.09,white,.036);
+ const foulLine=groundStripe(side*(PLATE_HALF+.9144),-.9144,side*POLE_AXIS,PLATE_HALF-POLE_AXIS,.09,white,.036);
  foulLine.userData.foulSide=side;
- foulLine.userData.foulEndpoints=[[side*PLATE_HALF,-PLATE_HALF],[side*POLE_AXIS,-POLE_AXIS]];
- foulLineMeshes.push(foulLine);
+ foulLine.userData.foulEndpoints=[[0,PLATE_HALF],[side*POLE_AXIS,PLATE_HALF-POLE_AXIS]];
+ foulLineMeshes.push(foulStub,foulLine);
  // 教練區：距界線 15 呎、20×10 呎完整矩形；候打圈在休息區前方界外。
- const fieldPoint=(along,offset)=>[side*(along+offset)/Math.SQRT2,-(along-offset)/Math.SQRT2];
+ const fieldPoint=(along,offset)=>[side*(along+offset)/Math.SQRT2,PLATE_HALF-(along-offset)/Math.SQRT2];
  const coachCorners=[[24.38,4.57],[30.48,4.57],[30.48,7.62],[24.38,7.62]].map(([a,o])=>fieldPoint(a,o));
  for(let i=0;i<4;i++){
   const [x1,z1]=coachCorners[i],[x2,z2]=coachCorners[(i+1)%4];
@@ -1007,14 +1013,14 @@ for(const side of [-1,1]){
  onDeck.rotation.x=Math.PI/2;onDeck.position.set(onDeckX,.030,onDeckZ);
 }
 {
- const laneStart={x:(BASE_DISTANCE/2+.914)/Math.SQRT2,z:-(BASE_DISTANCE/2-.914)/Math.SQRT2};
- const laneEnd={x:(BASE_DISTANCE+.914)/Math.SQRT2,z:-(BASE_DISTANCE-.914)/Math.SQRT2};
+ const laneStart={x:(BASE_DISTANCE/2+.914)/Math.SQRT2,z:PLATE_HALF-(BASE_DISTANCE/2-.914)/Math.SQRT2};
+ const laneEnd={x:(BASE_DISTANCE+.914)/Math.SQRT2,z:PLATE_HALF-(BASE_DISTANCE-.914)/Math.SQRT2};
  groundStripe(laneStart.x,laneStart.z,laneEnd.x,laneEnd.z,.07,white,.034);
 }
 const secondBase=mesh(new THREE.BoxGeometry(.381,.09,.381),white);
-secondBase.position.set(0,.065,-2*BASE_AXIS);secondBase.rotation.y=Math.PI/4;secondBase.castShadow=true;
+secondBase.position.set(0,.065,BASE_POSITIONS[1].z);secondBase.rotation.y=Math.PI/4;secondBase.castShadow=true;
 const secondBaseTop=mesh(new THREE.BoxGeometry(.335,.028,.335),white);
-secondBaseTop.position.set(0,.118,-2*BASE_AXIS);secondBaseTop.rotation.y=Math.PI/4;
+secondBaseTop.position.set(0,.118,BASE_POSITIONS[1].z);secondBaseTop.rotation.y=Math.PI/4;
 // 五邊形本壘板與打擊區／捕手區粉筆線。
 const plateShape=new THREE.Shape();
 plateShape.moveTo(-PLATE_HALF,PLATE_HALF);plateShape.lineTo(PLATE_HALF,PLATE_HALF);
@@ -1031,8 +1037,9 @@ for(const sign of [-1,1]){
  groundStripe(inner,BOX_HALF_LENGTH,outer,BOX_HALF_LENGTH,.05,chalk,.030);
  groundStripe(inner,-BOX_HALF_LENGTH,inner,BOX_HALF_LENGTH,.05,chalk,.030);
  groundStripe(outer,-BOX_HALF_LENGTH,outer,BOX_HALF_LENGTH,.05,chalk,.030);
- groundStripe(sign*.5461,PLATE_HALF+.07,sign*.5461,2.60,.05,chalk,.030);
+ groundStripe(sign*.5461,PLATE_HALF+.07,sign*.5461,PLATE_HALF+2.4384,.05,chalk,.030);
 }
+groundStripe(-.5461,PLATE_HALF+2.4384,.5461,PLATE_HALF+2.4384,.05,chalk,.030);
 
 // 外野牆：深綠色防撞墊（335／400 呎、高 3.5 m）、黃色牆頂與距離標示。
 const wallTexture=surfaceMap(256,128,c=>{
@@ -1065,15 +1072,15 @@ function wallDistanceSign(text,x,z,width=7){
  const r=Math.hypot(x,z),inward=(r-.28)/r;
  sign.position.set(x*inward,2.05,z*inward);sign.lookAt(0,2.05,0);return sign;
 }
-wallDistanceSign('335',-POLE_AXIS,-POLE_AXIS,6.4);
-wallDistanceSign('335',POLE_AXIS,-POLE_AXIS,6.4);
+wallDistanceSign('335',-POLE_AXIS,PLATE_HALF-POLE_AXIS,6.4);
+wallDistanceSign('335',POLE_AXIS,PLATE_HALF-POLE_AXIS,6.4);
 wallDistanceSign('375',-41,outfieldWallZ(-41),6.8);
 wallDistanceSign('375',41,outfieldWallZ(41),6.8);
 wallDistanceSign('400',0,-121.92,8.2);
 const foulPoles=[];
 for(const side of [-1,1]){
  const pole=mesh(new THREE.CylinderGeometry(.15,.15,23,12),yellow);
- pole.position.set(side*POLE_AXIS,11.5,-POLE_AXIS);pole.userData.foulPole=true;foulPoles.push(pole);
+ pole.position.set(side*POLE_AXIS,11.5,PLATE_HALF-POLE_AXIS);pole.userData.foulPole=true;foulPoles.push(pole);
  const meshCanvas=document.createElement('canvas');meshCanvas.width=128;meshCanvas.height=704;
  const meshCtx=meshCanvas.getContext('2d');
  meshCtx.strokeStyle='rgba(255,214,36,.62)';meshCtx.lineWidth=1;
@@ -1081,7 +1088,7 @@ for(const side of [-1,1]){
  for(let j=0;j<=704;j+=8){meshCtx.beginPath();meshCtx.moveTo(0,j);meshCtx.lineTo(128,j);meshCtx.stroke()}
  const wing=mesh(new THREE.PlaneGeometry(3.82,21),
   new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(meshCanvas),transparent:true,side:THREE.DoubleSide,depthWrite:false}));
- wing.position.set(side*(POLE_AXIS-1.35),11.2,-POLE_AXIS+1.35);wing.rotation.y=side*Math.PI/4;
+ wing.position.set(side*(POLE_AXIS-1.35),11.2,PLATE_HALF-POLE_AXIS+1.35);wing.rotation.y=side*Math.PI/4;
 }
 
 // 依棒球版座位圖重建看台層次：
@@ -2367,8 +2374,8 @@ function simulateBattedTrajectory(play){
   }
   // 界外側牆／看台前緣：界外球反彈後沿界外區滾，不穿進觀眾席。
   const side=Math.sign(pos.x)||play.side;
-  const foulOffset=(Math.abs(pos.x)+pos.z)/Math.SQRT2;
-  const alongLine=(Math.abs(pos.x)-pos.z)/Math.SQRT2;
+  const foulOffset=(Math.abs(pos.x)+pos.z-PLATE_HALF)/Math.SQRT2;
+  const alongLine=(Math.abs(pos.x)-pos.z+PLATE_HALF)/Math.SQRT2;
   if(foulOffset>16.5&&alongLine>12&&alongLine<104&&pos.y<3.4){
    const px=side/Math.SQRT2,pz=1/Math.SQRT2,vp=vel.x*px+vel.z*pz;
    if(vp>0){
@@ -2481,7 +2488,7 @@ function createFieldPlay(job){
   } // 沒有一壘跑者時，二壘跑者往三壘不是被迫進壘。
  }else if(kind==='line'){
   const distance=rnd(47,POLE_AXIS-3),margin=Math.random()<.4?rnd(-.42,.65):rnd(-4.2,4.2);
-  play.endX=side*(distance+margin);play.endZ=-distance;
+  play.endX=side*(distance+margin);play.endZ=PLATE_HALF-distance;
   play.truth=lineOffset(play)<=0?'FAIR':'FOUL';play.hitBases=1;
  }else{
   const clears=Math.random()<.56;
@@ -2603,7 +2610,7 @@ function battedBallAt(play,t){
 // 不跟一壘手留在界內側的腳搶同一個位置。
 function batterRunnerPoint(progress){
  const along=BASE_DISTANCE*progress;
- const lane=.62*easeSignal((progress-.30)/.55)-.34*easeSignal((progress-.88)/.12);
+ const lane=.47*easeSignal((progress-.30)/.55)-.34*easeSignal((progress-.88)/.12);
  const point=fieldAlongOffsetPoint(1,along,lane);
  const startBlend=easeSignal(progress/.08);
  return {x:lerp(batterHomeX(),point.x,startBlend),z:lerp(0,point.z,startBlend)};
@@ -2625,7 +2632,7 @@ function positionBatterThroughFirst(runner,seconds,arrival){
  if(seconds<=arrival){positionContactRunner(runner,0,clamp(seconds/arrival,0,1));return}
  const u=clamp((seconds-arrival)/.50,0,1),ease=1-(1-u)*(1-u);
  // 穿越一壘後繼續往界外側減速，不切回一壘手站的位置。
- const point=fieldAlongOffsetPoint(1,BASE_DISTANCE+3.9*ease,.28+.38*ease);
+ const point=fieldAlongOffsetPoint(1,BASE_DISTANCE+3.9*ease,.13+.38*ease);
  runTo(runner,point.x,point.z);
 }
 // 打者一打出滾地球，原一壘跑者就從壘包起跑往二壘衝；不是等守備判完才瞬移。
@@ -2905,7 +2912,7 @@ function finishPlateContact(){
  $('report').classList.add('hidden');$('continue').textContent=(trust<=0||(pendingSideChange&&halfInning>=6))?'查看最終報告':'下一球';showResultWhenRunnersScore();updateHud();
 }
 // 白線屬界內。用垂直於白線的距離，扣除半個線寬及球半徑。
-function lineOffset(p){return (Math.abs(p.endX)+p.endZ)/Math.SQRT2-LINE_HALF-BALL_RADIUS}
+function lineOffset(p){return (Math.abs(p.endX)+p.endZ-PLATE_HALF)/Math.SQRT2-LINE_HALF-BALL_RADIUS}
 function fieldOptions(p){
  return p.kind==='line'?['FAIR','FOUL']:p.kind==='fence'?['HOME RUN','IN PLAY']:['SAFE','OUT'];
 }
@@ -3045,7 +3052,7 @@ function poseCoachArms(seconds){
 const coachCamera=new THREE.PerspectiveCamera(46,innerWidth/innerHeight,.05,310);
 // along＝沿界線距本壘、offset＝垂直界線往界外；休息區中心 along24／offset17.0。
 function fieldAlongOffsetPoint(side,along,offset){
- return {x:side*(along+offset)/Math.SQRT2,z:-(along-offset)/Math.SQRT2};
+ return {x:side*(along+offset)/Math.SQRT2,z:PLATE_HALF-(along-offset)/Math.SQRT2};
 }
 function animateFieldCoach(seconds){
  const side=pendingFieldDecision.challenger==='home'?1:-1;
