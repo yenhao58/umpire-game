@@ -1810,19 +1810,20 @@ for(const y of [.98,1.08,1.18]){const cross=mesh(new THREE.BoxGeometry(.29,.020,
 // 以小型幾何體補足帽子、帽簷、手套與待命姿勢；遠景仍能辨識守備球員。
 function equipCap(player,color){
  const capMat=new THREE.MeshPhongMaterial({color,shininess:18,specular:0x333333});
- const top=mesh(new THREE.SphereGeometry(.185,18,12),capMat,player.group);
- top.scale.set(.98,.54,1.04);top.position.set(0,player.body.position.y+.665,.012);top.castShadow=true;
- const brim=mesh(new THREE.CylinderGeometry(.20,.20,.022,20,1,false,-.72,1.44),capMat,player.group);
- brim.scale.set(1,1,1.18);brim.position.set(0,player.body.position.y+.625,-.035);brim.rotation.x=.06;
+ const top=mesh(new THREE.SphereGeometry(.166,18,12),capMat,player.group);
+ top.scale.set(.94,.86,1.0);top.position.set(0,player.body.position.y+.648,.016);top.castShadow=true;
+ const brim=mesh(new THREE.SphereGeometry(.132,18,10),capMat,player.group);
+ brim.scale.set(.88,.11,1.30);brim.position.set(0,player.body.position.y+.612,-.175);brim.rotation.x=.12;brim.castShadow=true;
  const button=mesh(new THREE.SphereGeometry(.028,10,7),capMat,player.group);
- button.position.set(0,player.body.position.y+.765,.012);
+ button.position.set(0,player.body.position.y+.772,.014);
  const logo=mesh(new THREE.CircleGeometry(.038,16),mat(0xe8dfc8),player.group);
  logo.position.set(0,player.body.position.y+.675,-.178);logo.rotation.x=-.18;
 }
 function equipGlove(player,detailed=false){
- const leather=new THREE.MeshPhongMaterial({color:0x6e452e,shininess:12,specular:0x2a1a10});
+ const leather=new THREE.MeshPhongMaterial({color:0x5d3a22,shininess:10,specular:0x1d1008});
  const g=mesh(new THREE.SphereGeometry(.155,16,12),leather,player.group);
- player.glove=g;g.scale.set(1.08,.98,.55);g.position.set(.34,.78,-.28);g.castShadow=true;
+ player.glove=g;g.scale.set(.88,.96,.44);g.position.set(.34,.78,-.28);g.castShadow=true;
+ detailed=true; // 所有野手手套都有指套/口袋/網面，不再是光滑的蛋
  if(!detailed)return;
  const pocket=mesh(new THREE.TorusGeometry(.105,.018,8,24),mat(0x4c2d1d),g);
  pocket.position.z=-.105;pocket.scale.set(1,1.08,1);
@@ -1922,7 +1923,7 @@ function signalPose(ump,call,age,facingCamera=camera){
  ump.arms.forEach((arm,i)=>{
   const side=i?1:-1,{elbow,palm}=arm.userData;
   let lift=.11,bend=0,closed=false;
-  if(call==='SAFE'||call==='IN PLAY')lift=Math.PI/2;
+  if(call==='SAFE'||call==='IN PLAY'||call==='NO CATCH')lift=Math.PI/2;
   if(call==='FOUL')lift=2.76;
   if(call==='OUT'&&i){lift=1.75;bend=1.39;closed=true}
   if(call==='FAIR'&&i===Number(pos.x>0))lift=1.12;
@@ -2360,17 +2361,18 @@ function wallRadiusAtAngle(absDegrees){
  return POLE_DISTANCE;
 }
 function simulateBattedTrajectory(play){
- if(!['line','fence'].includes(play.kind)||play.flyCaught)return play;
+ if(!['line','fence'].includes(play.kind))return play;
  const gravity=9.81,drag=.045,dt=1/120;
  const distance=Math.hypot(play.endX,play.endZ);
  const exitHorizontal=play.kind==='line'
   ? clamp(distance/2.05,34,42)+rnd(-1.0,1.0)
   : clamp(distance/2.75,38,45)+rnd(-1.0,1.0);
- const flight=distance/exitHorizontal;
- const targetY=play.kind==='line'?BALL_RADIUS:RAIL_TOP+BALL_RADIUS+play.clearance;
+ const flight=play.catchPlay?play.eventTime:distance/exitHorizontal;
+ const targetY=play.catchPlay?(play.flyCaught?play.catchHeight:BALL_RADIUS)
+  :play.kind==='line'?BALL_RADIUS:RAIL_TOP+BALL_RADIUS+play.clearance;
  play.landingTime=flight;
- play.wallTime=play.kind==='fence'?flight:null;
- play.duration=Math.max(play.kind==='line'?3.25:3.55,flight+(play.kind==='line'?1.35:1.25));
+ play.wallTime=play.kind==='fence'&&!play.catchPlay?flight:null;
+ play.duration=play.catchPlay?flight+1.15:Math.max(play.kind==='line'?3.25:3.55,flight+(play.kind==='line'?1.35:1.25));
  const dragFactor=drag/(1-Math.exp(-drag*flight));
  const pos={x:0,y:.88,z:0};
  const vel={
@@ -2381,16 +2383,19 @@ function simulateBattedTrajectory(play){
  play.exitVelocityKmh=Math.round(Math.hypot(vel.x,vel.y,vel.z)*3.6);
  play.launchAngle=Math.round(Math.atan2(vel.y,Math.hypot(vel.x,vel.z))*180/Math.PI);
  const spin=rnd(-1,1),samples=[],bounceTimes=[];
- let landed=false,rolling=false,wallHit=false,sideHit=false;
+ let landed=false,rolling=false,wallHit=false,sideHit=false,frozen=false;
  const steps=Math.ceil(play.duration/dt);
  for(let step=0;step<=steps;step++){
   const time=step*dt;
   samples.push([pos.x,pos.y,pos.z]);
-  if(step===steps)break;
+  if(step===steps||frozen)continue;
   if(!rolling)vel.y-=gravity*dt;
   const dragScale=Math.exp(-drag*dt);
   vel.x*=dragScale;vel.z*=dragScale;
   pos.x+=vel.x*dt;pos.y+=vel.y*dt;pos.z+=vel.z*dt;
+  if(play.catchPlay&&play.flyCaught&&time+dt>=play.eventTime){
+   pos.x=play.endX;pos.y=play.catchHeight;pos.z=play.endZ;vel.x=vel.y=vel.z=0;frozen=true;continue;
+  }
 
   const radial=Math.hypot(pos.x,pos.z);
   const angle=pos.z<0?Math.atan2(Math.abs(pos.x),-pos.z)*180/Math.PI:180;
@@ -2530,17 +2535,28 @@ function createFieldPlay(job){
   const distance=rnd(47,POLE_AXIS-3),tight=judge==='first',margin=Math.random()<(tight?.52:.4)?rnd(tight?-.34:-.42,tight?.52:.65):rnd(tight?-3.2:-4.2,tight?3.2:4.2);
   play.endX=side*(distance+margin);play.endZ=PLATE_HALF-distance;
   play.truth=lineOffset(play)<=0?'FAIR':'FOUL';play.hitBases=1;
+ }else if(Math.random()<.45){
+  // 接殺判定：高飛球、外野手拼命追，判有沒有接殺——跟全壘打牆判定完全分開。
+  play.catchPlay=true;play.clearance=null;
+  play.endX=judge==='second'?rnd(-20,20):side*rnd(18,46);
+  const wallZ=outfieldWallZ(play.endX),roll=Math.random();
+  play.catchVariant=roll<.52?'caught':roll<.76?'drop-front':'drop-behind';
+  play.flyCaught=play.catchVariant==='caught';
+  play.endZ=wallZ+(play.catchVariant==='drop-behind'?rnd(2.5,6):play.catchVariant==='drop-front'?rnd(9,18):rnd(5,15));
+  play.catchHeight=play.endZ-wallZ<8?rnd(1.95,2.28):rnd(1.65,2.05);
+  play.eventTime=rnd(2.85,3.35);play.catchTime=play.eventTime;
+  play.catchMargin=rnd(.04,.55);
+  play.truth=play.flyCaught?'OUT':'NO CATCH';play.hitBases=play.flyCaught?0:2;
+  play.outfielderIndex=play.endX<-18?4:play.endX>18?6:5;
+  play.tagThird=Math.random()<.72;play.tagSecond=Math.random()<.38;
  }else{
+  // 全壘打牆判定：球飛向牆面，判全壘打或場內，不混接殺。
   const clears=Math.random()<.56;
   play.endX=judge==='second'?rnd(-17,17):side*rnd(20,43);
-  // 同一組牆面、黃線頂端及球皮高度決定判決與重播。
   play.endZ=outfieldWallZ(play.endX)+.32;
   play.clearance=(clears?1:-1)*(Math.random()<(judge==='first'?.52:.42)?rnd(judge==='first'?.05:.06,judge==='first'?.45:.55):rnd(judge==='first'?.55:.65,judge==='first'?2.3:2.95));
   play.truth=play.clearance>0?'HOME RUN':'IN PLAY';play.hitBases=clears?4:2;
-  // 深遠飛球不一定落地安打：外野手有機會接殺，此時所有跑者都必須先回觸原壘。
-  play.flyCaught=!clears&&Math.random()<.32;
-  if(play.flyCaught){play.clearance=null;play.hitBases=0;play.catchTime=play.duration*.83;play.endZ=outfieldWallZ(play.endX)+14;
-   play.outfielderIndex=play.endX>0?6:4;play.tagThird=Math.random()<.72;play.tagSecond=Math.random()<.38}
+  play.flyCaught=false;
  }
  return simulateBattedTrajectory(play);
 }
@@ -2759,7 +2775,7 @@ function beginBattedBall(){
   fieldPlay.coverStarts=coverIndices.map(index=>({index,yaw:fielders[index].group.rotation.y,x:fielders[index].group.position.x,z:fielders[index].group.position.z}));
   if(fieldPlay.kind==='double')fieldPlay.forcedRunner=bases[0];
  }
- if(fieldPlay.flyCaught){const f=fielders[fieldPlay.outfielderIndex];fieldPlay.outfielderStart={x:f.group.position.x,z:f.group.position.z}}
+ if(fieldPlay.catchPlay){const f=fielders[fieldPlay.outfielderIndex];fieldPlay.outfielderStart={x:f.group.position.x,z:f.group.position.z}}
  const occupied=new Set(bases.filter(Boolean));contactRunner=runnerPool.find(r=>!occupied.has(r));
  if(!contactRunner)throw Error('找不到可用的打者跑壘模型');
  contactRunner.group.position.set(batterHomeX(),0,0);
@@ -2767,7 +2783,7 @@ function beginBattedBall(){
  contactRunner.group.visible=true;
  if(umpireRole!=='plate'){$('roleTag').textContent=`📍 ${ROLE_NAMES[fieldPlay.umpireRole]}｜擊球判決`;$('fieldLegend').classList.remove('hidden')}
  $('calls').classList.add('hidden');$('hint').textContent=umpireRole==='plate'?'打者擊球！留在本壘觀看守備與跑壘':'打者擊球！留意界線、外野牆與跑者進壘時機';
- batter.group.visible=false;catcher.group.visible=true;zone.visible=false;edges.visible=false;ball.visible=true;ball.scale.setScalar(isWingFenceView()?1.08:1.32);ball.position.copy(battedBallAt(fieldPlay,0));
+ batter.group.visible=false;catcher.group.visible=true;zone.visible=false;edges.visible=false;ball.visible=true;ball.scale.setScalar(isWingFenceView()?.95:1.18);ball.position.copy(battedBallAt(fieldPlay,0));
  if(isWingFenceView())positionWingFenceCoverage(0,ball.position);
  // 錄下「實際演出」的 3D 姿勢與攝影機，不會在挑戰時另生一個假想的接球畫面。
  fieldPlay.replayFrames=[];captureFieldReplayFrame();
@@ -2796,7 +2812,11 @@ function showRecordedFieldReplayFrame(progress,angle=0){
  fieldReplayActors.forEach((actor,i)=>{
   const from=a.actors[i],to=b.actors[i];actor.group.visible=from.visible;if(from.glove)applyReplayVector(actor.glove.position,from.glove,to.glove,mix);
   applyReplayVector(actor.group.position,from.position,to.position,mix);
-  applyReplayVector(actor.group.rotation,from.rotation,to.rotation,mix);
+  for(let axis=0;axis<3;axis++){
+   let delta=to.rotation[axis]-from.rotation[axis];
+   delta=Math.atan2(Math.sin(delta),Math.cos(delta));
+   actor.group.rotation[['x','y','z'][axis]]=from.rotation[axis]+delta*mix;
+  }
   actor.legs.forEach((leg,k)=>applyReplayVector(leg.rotation,from.legs[k],to.legs[k],mix));
   actor.arms.forEach((arm,k)=>applyReplayVector(arm.rotation,from.arms[k],to.arms[k],mix));
  });
@@ -2806,6 +2826,14 @@ function showRecordedFieldReplayFrame(progress,angle=0){
  }
  // 第一台：原判實況；第二台：壘線斜側；第三台：壘包／跑者腳邊低角度。
  // 這三台相機觀察的是「同一組每幀記錄的物件」：沒有重新擲骰或重新模擬結果。
+ if(angle===0&&['base','double'].includes(fieldPlay.kind)){
+  const base=BASE_POSITIONS[fieldPlay.kind==='double'?0:fieldPlay.baseIndex];
+  const side=fieldPlay.umpireRole==='third'?-1:1;
+  fieldCamera.position.set(base.x+side*6.8,3.1,base.z+8.6);
+  fieldCamera.lookAt(base.x,.75,base.z);
+  fieldCamera.zoom=1.05;fieldCamera.updateProjectionMatrix();activeCamera=fieldCamera;
+  return;
+ }
  const camPos=new THREE.Vector3(),camRot=new THREE.Euler();
  applyReplayVector(camPos,a.cameraPosition,b.cameraPosition,mix);
  applyReplayVector(camRot,a.cameraRotation,b.cameraRotation,mix);
@@ -2823,7 +2851,7 @@ function showRecordedFieldReplayFrame(progress,angle=0){
  fieldCamera.userData.replayProgress=progress;
  fieldCamera.zoom=1.18;fieldCamera.updateProjectionMatrix();activeCamera=fieldCamera;
  if(isAirPlay(fieldPlay)){
-  ball.scale.setScalar(1.08);
+  ball.scale.setScalar(.95);
   // 牆頂碰撞可能發生在兩幀之間，依同一顆球已保存的軌跡參數取樣。
   ball.position.copy(battedBallAt(fieldPlay,clamp(progress,0,1)));
   if(angle===0){fieldCamera.zoom=1;fieldCamera.updateProjectionMatrix();return}
@@ -2838,8 +2866,8 @@ function showRecordedFieldReplayFrame(progress,angle=0){
    else cam.position.set(x,b.y+distance,z+.015);
    cam.lookAt(x,b.y*.8,z);
   }else{
-   const d=(wide?13:p.flyCaught?4.6:Math.max(3.2,Math.abs(p.clearance)*2.4));
-   const target=b.clone();if(!p.flyCaught)target.y=lerp(b.y,RAIL_TOP,.30);
+   const d=(wide?13:p.catchPlay?4.8:Math.max(3.2,Math.abs(p.clearance)*2.4));
+   const target=b.clone();if(!p.catchPlay)target.y=lerp(b.y,RAIL_TOP,.30);
    cam.position.set(b.x-side*d*(wide?.24:.76),b.y+d*(wide?.28:.42),b.z+d*(wide?1:.88));
    cam.lookAt(target);
   }
@@ -2865,9 +2893,9 @@ function showFieldJudge(){
  if(umpireRole==='plate'){finishPlateContact();return}
  state='field-waiting';elapsed=0;
  const play=fieldPlay;
- const labels=['base','double'].includes(play.kind)?['SAFE 安全上壘','OUT 出局']:play.kind==='line'?['FAIR 界內球','FOUL 界外球']:['HOME RUN 全壘打','IN PLAY 場內球'];
- $('fieldTitle').textContent=`${ROLE_NAMES[play.umpireRole]}｜${play.kind==='double'?'雙殺轉傳':play.kind==='base'?'壘包攻防':play.kind==='line'?'邊線判決':'外野全壘打判決'}`;
- $('fieldPrompt').textContent=play.tagPlay?'比較手套觸及跑者與跑者踩到三壘的先後':['base','double'].includes(play.kind)?'看野手是否確實接住球並踩壘，與跑者抵達先後比較':play.kind==='line'?'白線本身屬界內，判定落點在內或外':'判斷球是否在界內飛越外野牆';
+ const labels=play.catchPlay?['OUT 接殺出局','NO CATCH 未接殺 · 落地']:['base','double'].includes(play.kind)?['SAFE 安全上壘','OUT 出局']:play.kind==='line'?['FAIR 界內球','FOUL 界外球']:['HOME RUN 全壘打','IN PLAY 場內球'];
+ $('fieldTitle').textContent=`${ROLE_NAMES[play.umpireRole]}｜${play.catchPlay?'外野接殺判決':play.kind==='double'?'雙殺轉傳':play.kind==='base'?'壘包攻防':play.kind==='line'?'邊線判決':'外野全壘打判決'}`;
+ $('fieldPrompt').textContent=play.catchPlay?'看球是進手套接殺，還是先落地':play.tagPlay?'比較手套觸及跑者與跑者踩到三壘的先後':['base','double'].includes(play.kind)?'看野手是否確實接住球並踩壘，與跑者抵達先後比較':play.kind==='line'?'白線本身屬界內，判定落點在內或外':'判斷球是否在界內飛越外野牆';
  const swap=play.kind==='line'&&play.side<0;
  const shown=swap?[labels[1],labels[0]]:labels;
  const opts=fieldOptions(play),shownOpts=swap?[opts[1],opts[0]]:opts;
@@ -2924,7 +2952,7 @@ function resolveFieldOutcome(call=fieldPlay.truth){
   if(p.kind==='double')p.firstOut=call==='OUT';
   if(p.kind==='line')p.hitBases=call==='FAIR'?1:0;
   if(p.kind==='fence'){
-   p.flyCaught=call==='IN PLAY'&&p.flyCaught;
+   p.flyCaught=p.catchPlay?call==='OUT':false;
    p.hitBases=call==='HOME RUN'?4:p.flyCaught?0:2;
   }
   p.runnerPlans=planContactRunners(p);
@@ -2954,7 +2982,7 @@ function resolveFieldOutcome(call=fieldPlay.truth){
   else label=`一壘封殺打者 · ${outs} 出局`;
  }else{
   advanceHitRunners(p.hitBases,p);balls=0;strikes=0;
-  label=p.truth==='HOME RUN'?'全壘打！壘上跑者全部得分':p.kind==='base'?`${p.hitBases}壘安打 · SAFE`:p.kind==='line'?'界內安打':'外野二壘安打';
+  label=p.truth==='HOME RUN'?'全壘打！壘上跑者全部得分':p.kind==='base'?`${p.hitBases}壘安打 · SAFE`:p.kind==='line'?'界內安打':p.catchPlay?'外野落地 · 二壘安打':'外野二壘安打';
  }
  if(!(p.kind==='line'&&p.truth==='FOUL'))atBatNumber++;
  if(outs>=3){pendingSideChange=true;label+=' · 三出局，攻守交換'}
@@ -2975,6 +3003,7 @@ function finishPlateContact(){
 // 白線屬界內。用垂直於白線的距離，扣除半個線寬及球半徑。
 function lineOffset(p){return (Math.abs(p.endX)+p.endZ-PLATE_HALF)/Math.SQRT2-LINE_HALF-BALL_RADIUS}
 function fieldOptions(p){
+ if(p.catchPlay)return ['OUT','NO CATCH'];
  return p.kind==='line'?['FAIR','FOUL']:p.kind==='fence'?['HOME RUN','IN PLAY']:['SAFE','OUT'];
 }
 function fieldChallengeTeam(called){
@@ -2983,7 +3012,7 @@ function fieldChallengeTeam(called){
 }
 function fieldEvidence(p){
  if(p.kind==='line')return {margin:Math.abs(lineOffset(p)),limit:.35,title:'界內／界外'};
- if(p.kind==='fence')return {margin:p.flyCaught?Infinity:Math.abs(p.clearance),limit:.60,title:'全壘打／場內球'};
+ if(p.kind==='fence')return p.catchPlay?{margin:p.catchMargin,limit:.60,title:'接殺／落地'}:{margin:Math.abs(p.clearance),limit:.60,title:'全壘打／場內球'};
  return {margin:Math.abs(p.runnerArrival-(p.tagArrival??p.throwArrival)),limit:.24,title:'安全上壘／出局'};
 }
 function chooseFieldChallenger(play,called,roll=Math.random()){
@@ -2998,7 +3027,10 @@ function reviewDetail(p){
   const off=lineOffset(p);
   return off>0?'球皮離線 '+cm(off):off>=-2*(LINE_HALF+BALL_RADIUS)?'球體觸及白線':'球落在界內';
  }
- if(p.kind==='fence')return p.flyCaught?'牆前接殺':(p.clearance>0?'越過黃線 ':'未越過黃線 ')+cm(p.clearance);
+ if(p.kind==='fence'){
+   if(p.catchPlay)return p.flyCaught?'球確實進手套接殺':'球先落地，離手套 '+cm(p.catchMargin);
+   return (p.clearance>0?'越過黃線 ':'未越過黃線 ')+cm(p.clearance);
+  }
  return (p.truth==='SAFE'?'跑者先到 ':p.tagPlay?'先觸及跑者 ':'傳球先到 ')+Math.round(fieldEvidence(p).margin*1000)+' ms';
 }
 function finishFieldCall(){
@@ -3211,7 +3243,7 @@ function makeFieldCall(value){
  pendingFieldDecision={value,right,challenger};
  $('fieldJudge').classList.add('hidden');$('hint').textContent='原判 '+value;
  const {margin,limit}=fieldEvidence(fieldPlay);
- if(isAirPlay(fieldPlay)&&['FAIR','IN PLAY'].includes(value)&&margin<=limit&&!fieldPlay.flyCaught){
+ if(isAirPlay(fieldPlay)&&['FAIR','IN PLAY','NO CATCH'].includes(value)&&margin<=limit&&!fieldPlay.flyCaught){
   startRetrievePlay();return;
  }
  startFieldChallenge();
@@ -3253,8 +3285,8 @@ function updateBallTrail(){
  if(show){
   // 外野暗＋黑白座椅會吃球：依距離維持球在螢幕上約 5-6px，遠了自動放大、近了回到原尺寸。
   const dist=activeCamera.position.distanceTo(ball.position);
-  const worldFor6px=6*2*dist*Math.tan(activeCamera.fov*Math.PI/360)/Math.max(1,innerHeight);
-  const base=isWingFenceView()||fieldPlay?.kind==='fence'?1.08:1.32;
+  const worldFor6px=4.6*2*dist*Math.tan(activeCamera.fov*Math.PI/360)/Math.max(1,innerHeight);
+  const base=isWingFenceView()||fieldPlay?.kind==='fence'?.95:1.18;
   ball.scale.setScalar(clamp(worldFor6px/(2*BALL_RADIUS),base,9));
  }
  if(!show){ballTrail.visible=false;ballTrailHistory.length=0;return}
@@ -3322,32 +3354,35 @@ function spinBall(dt){
  lastBallPosition.copy(ball.position);
 }
 const marker=mesh(new THREE.SphereGeometry(BALL_RADIUS,18,14),new THREE.MeshBasicMaterial({color:0xff4545,depthTest:false}));marker.visible=false;
-const traceMat=new THREE.MeshBasicMaterial({color:0xb7e33c,transparent:true,opacity:.88,depthTest:false});let trace=null;
+const traceMat=new THREE.MeshBasicMaterial({color:0xf43f8e,transparent:true,opacity:.92,depthTest:false});let trace=null;
 // ABS 挑戰運鏡（全程在台北大巨蛋主場景，不切黑畫面）：
 // 先從捕手正後方慢動作重播球路，再繞過內野轉到投手後方正對好球帶，
 // 最後推近好球帶放大判讀；背景一直看得到看台、球員與球場動畫。
 let inspectZoom=1.95;
-function absOrbitPoint(v){
- // 二次貝茲：捕手正後方 → 繞過本壘一壘側 → 側面正對好球帶與球。
- const a=[0,1.52,3.55],b=[3.9,1.95,2.7],c=[4.7,1.55,-1.5],w=1-v;
- return [w*w*a[0]+2*w*v*b[0]+v*v*c[0],w*w*a[1]+2*w*v*b[1]+v*v*c[1],w*w*a[2]+2*w*v*b[2]+v*v*c[2]];
-}
 function positionAbsReplayCamera(u){
- const v=clamp((u-.42)/.58,0,1),ease=v*v*(3-2*v);
- absViewCamera.fov=isPortraitPhone()?62:50;
- absViewCamera.position.set(...absOrbitPoint(ease));
- absViewCamera.lookAt(lerp(0,pitch?pitch.x*.4:0,ease),lerp(1.0,pitch?pitch.y:zoneCenter,ease),lerp(-8,0,ease));
+ absViewCamera.fov=isPortraitPhone()?60:50;
+ if(u<.45){
+  // 正面：本壘後方略高於好球帶，看向投手丘與外野；本壘板在前景下方。
+  const settle=easeSignal(clamp(u/.16,0,1));
+  absViewCamera.position.set(0,lerp(2.05,1.72,settle),lerp(3.6,2.85,settle));
+  absViewCamera.lookAt(0,lerp(1.05,.98,settle),-5);
+ }else{
+  // 繞行：經一壘側水平繞 180° 到投手側，看回本壘後看台。
+  const v=clamp((u-.45)/.33,0,1),ease=v*v*(3-2*v),ang=ease*Math.PI;
+  const radius=lerp(2.85,3.15,ease);
+  absViewCamera.position.set(Math.sin(ang)*radius,lerp(1.72,1.78,ease),Math.cos(ang)*radius);
+  absViewCamera.lookAt(0,zoneCenter,0);
+ }
  absViewCamera.updateProjectionMatrix();
 }
 function updateAbsViewCamera(zoom,focusBlend){
- // 側面特寫：放大的球在左、半透明好球帶平面在右，背景仍是大巨蛋看台與本壘區。
- // zoom 決定最後距離（結果畫面可手動縮放）。
- const dist=3.4/Math.max(.6,zoom);
- const close=[dist,pitch?pitch.y+.04:zoneCenter,.55];
- const far=absOrbitPoint(1);
+ // 推近特寫：斜側面看球與好球帶平面，球在左、淡粉半透明平面在右，背景是紅土與看台（無球員擋畫面）。
+ const k=clamp(1.95/Math.max(.6,zoom),.55,1.9);
+ const close=[1.82*k,(pitch?pitch.y:zoneCenter)+.18,1.40*k];
+ const far=[0,1.78,-3.15];
  absViewCamera.fov=isPortraitPhone()?54:46;
  absViewCamera.position.set(lerp(far[0],close[0],focusBlend),lerp(far[1],close[1],focusBlend),lerp(far[2],close[2],focusBlend));
- absViewCamera.lookAt(pitch?pitch.x*.55*focusBlend:0,pitch?lerp(zoneCenter,pitch.y,focusBlend):zoneCenter,0);
+ absViewCamera.lookAt(lerp(0,-.05,focusBlend),pitch?lerp(zoneCenter,pitch.y,focusBlend):zoneCenter,0);
  absViewCamera.updateProjectionMatrix();
 }
 function syncZoomControls(){$('zoomValue').textContent=inspectZoom.toFixed(1)+'×';$('zoomOut').disabled=inspectZoom<=1.01;$('zoomIn').disabled=inspectZoom>=3.39}
@@ -3450,14 +3485,20 @@ function makeCall(value){
  document.querySelector('.hud').classList.add('review-mode');
 }
 function startReplay(){
- state='replay';elapsed=0;activeCamera=absViewCamera;pitcher.group.visible=true;batter.group.visible=true;catcher.group.visible=true;setBatterSwing(0);zone.visible=true;edges.visible=true;zone.material.opacity=.045;edges.material.opacity=.54;ball.visible=true;ball.scale.set(1,1,1);marker.visible=false;animateCapTap(null,0);positionAbsReplayCamera(0);
+ state='replay';elapsed=0;activeCamera=absViewCamera;
+ // 影片裡 ABS 是乾淨的虛擬球場：沒有投手/打者/捕手，好球帶是淡粉白半透明平面。
+ pitcher.group.visible=false;batter.group.visible=false;catcher.group.visible=false;fielders.forEach(f=>f.group.visible=false);setBatterSwing(0);zone.scale.z=.04;edges.scale.z=.04;
+ zone.visible=true;edges.visible=true;zone.material.color.setHex(0xf6d7e8);zone.material.opacity=.26;
+ edges.material.color.setHex(0xffffff);edges.material.opacity=.78;
+ traceMat.opacity=.92;
+ ball.visible=true;ball.scale.set(1,1,1);marker.visible=false;animateCapTap(null,0);positionAbsReplayCamera(0);
  $('pitchMeta').classList.add('hidden');
  $('replayTitle').classList.remove('hidden');$('replayStatus').textContent='ABS · 慢動作';$('kzone').classList.remove('hidden');$('kdot').classList.add('hidden');$('hint').textContent='ABS 重播';$('zoomControls').classList.add('hidden');$('absVerdict').classList.add('hidden');$('absMeasure').classList.add('hidden');document.querySelector('.hud').classList.add('review-mode');
- if(trace){scene.remove(trace);trace.geometry.dispose();trace=null}const points=[],plateFrac=(-MOUND_Z-.35)/(1.35-MOUND_Z-.35);for(let i=0;i<=90;i++)points.push(pathAt(pitch,i/90*plateFrac));trace=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),90,.036,6,false),traceMat);trace.userData.fullDraw=trace.geometry.index.count;trace.geometry.setDrawRange(0,0);trace.renderOrder=5;scene.add(trace);
+ if(trace){scene.remove(trace);trace.geometry.dispose();trace=null}const points=[],plateFrac=(-MOUND_Z-.35)/(1.35-MOUND_Z-.35);for(let i=0;i<=90;i++)points.push(pathAt(pitch,i/90*plateFrac));trace=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),90,.030,6,false),traceMat);trace.userData.fullDraw=trace.geometry.index.count;trace.geometry.setDrawRange(0,0);trace.renderOrder=5;scene.add(trace);
 }
 function beginZoom(){
  state='zoom';elapsed=0;activeCamera=absViewCamera;document.body.classList.add('abs-zoom');
- ball.visible=true;ball.position.set(pitch.x,pitch.y,0);ball.scale.set(3.4,3.4,3.4);zone.material.opacity=.30;edges.material.opacity=.92;
+ ball.visible=true;ball.position.set(pitch.x,pitch.y,0);ball.scale.set(1,1,1);zone.material.opacity=.34;edges.material.opacity=.9;if(trace)trace.visible=false;
  inspectZoom=1.95;updateAbsViewCamera(1,0);
  $('replayStatus').textContent='ABS · 放大判讀';
  $('absMeasure').textContent='球體 × 好球帶';$('absMeasure').classList.remove('hidden');
@@ -3566,7 +3607,7 @@ function next(){
  $('pitchMeta').classList.add('hidden');$('pitchCountdown').classList.add('hidden');$('reviewCards').classList.add('hidden');$('reviewBall').classList.add('hidden');
  $('fieldLegend').classList.toggle('hidden',umpireRole==='plate');
  baseUmpires.forEach(u=>signalPose(u,null,0));
- state='idle';pitch=null;zone.material.opacity=.045;edges.material.opacity=.54;ball.scale.set(1,1,1);paintOutfieldScreen(null);fieldPlay=null;contactRunner=null;pendingFieldDecision=null;fieldCamera.zoom=1;fieldCamera.updateProjectionMatrix();animateCapTap(null,0);pitcher.group.visible=true;incomingBatter.group.visible=false;applyBatterHand(desiredBatterHand());setDefense();batter.group.visible=true;batter.legs.forEach(leg=>leg.rotation.x=0);batter.arms.forEach(arm=>arm.rotation.x=0);catcher.group.visible=true;ball.visible=false;marker.visible=false;setBatterSwing(0);zone.visible=$('difficulty').value==='easy'&&umpireRole==='plate';edges.visible=zone.visible;if(umpireRole!=='plate')positionFieldCamera(umpireRole,'base');activeCamera=umpireRole==='plate'?camera:fieldCamera;$('setup').classList.remove('hidden');$('changeRole').classList.remove('hidden');$('roleTag').textContent=`📍 本場職位：${ROLE_NAMES[umpireRole]}`;$('calls').classList.add('hidden');$('fieldJudge').classList.add('hidden');$('fieldReview').classList.add('hidden');$('kzone').classList.add('hidden');$('replayTitle').classList.add('hidden');$('absVerdict').classList.add('hidden');$('absMeasure').classList.add('hidden');$('zoomControls').classList.add('hidden');$('modal').classList.remove('abs-result-panel','compact-result-panel');document.querySelector('.hud').classList.remove('review-mode');document.body.classList.remove('abs-zoom');pitcher.arms[1].rotation.x=0;pitcher.legs[0].rotation.x=0;glove.position.set(-.25,.78,-.25);showIdleHint();if(trace){scene.remove(trace);trace.geometry.dispose();trace=null}
+ state='idle';pitch=null;zone.material.color.setHex(0x12c9f6);zone.material.opacity=.045;edges.material.color.setHex(0x27e3ff);edges.material.opacity=.54;ball.scale.set(1,1,1);pitcher.group.visible=true;batter.group.visible=true;catcher.group.visible=true;fielders.forEach(f=>f.group.visible=true);zone.scale.z=1;edges.scale.z=1;paintOutfieldScreen(null);fieldPlay=null;contactRunner=null;pendingFieldDecision=null;fieldCamera.zoom=1;fieldCamera.updateProjectionMatrix();animateCapTap(null,0);pitcher.group.visible=true;incomingBatter.group.visible=false;applyBatterHand(desiredBatterHand());setDefense();batter.group.visible=true;batter.legs.forEach(leg=>leg.rotation.x=0);batter.arms.forEach(arm=>arm.rotation.x=0);catcher.group.visible=true;ball.visible=false;marker.visible=false;setBatterSwing(0);zone.visible=$('difficulty').value==='easy'&&umpireRole==='plate';edges.visible=zone.visible;if(umpireRole!=='plate')positionFieldCamera(umpireRole,'base');activeCamera=umpireRole==='plate'?camera:fieldCamera;$('setup').classList.remove('hidden');$('changeRole').classList.remove('hidden');$('roleTag').textContent=`📍 本場職位：${ROLE_NAMES[umpireRole]}`;$('calls').classList.add('hidden');$('fieldJudge').classList.add('hidden');$('fieldReview').classList.add('hidden');$('kzone').classList.add('hidden');$('replayTitle').classList.add('hidden');$('absVerdict').classList.add('hidden');$('absMeasure').classList.add('hidden');$('zoomControls').classList.add('hidden');$('modal').classList.remove('abs-result-panel','compact-result-panel');document.querySelector('.hud').classList.remove('review-mode');document.body.classList.remove('abs-zoom');pitcher.arms[1].rotation.x=0;pitcher.legs[0].rotation.x=0;glove.position.set(-.25,.78,-.25);showIdleHint();if(trace){scene.remove(trace);trace.geometry.dispose();trace=null}
 }
 function animate(time){requestAnimationFrame(animate);const dt=lastTime?Math.min((time-lastTime)/1000,.05):0;lastTime=time;
  if(state==='pitching'){batter.group.visible=true;incomingBatter.group.visible=false;elapsed+=dt;const pre=pitch.preflight||0,t=clamp((elapsed-pre)/pitch.duration,0,1);
@@ -3604,12 +3645,49 @@ pitcher.legs[0].rotation.x=Math.sin(t*Math.PI)*.65;catcher.arms[0].rotation.x=-.
    positionFoulLineCoverage(umpireRole==='first'?1:-1,fieldPlay,clamp((elapsed-.14)/Math.max(.80,fieldPlay.duration*.56),0,1));
   }
   positionUmpiresDuringPlay(fieldPlay,elapsed);
-  if(fieldPlay.flyCaught){
-   const f=fielders[fieldPlay.outfielderIndex],t=clamp(elapsed/fieldPlay.catchTime,0,1);
-   const speed=t*t*(3-2*t),source=fieldPlay.outfielderStart;
-   f.group.position.set(lerp(source.x,fieldPlay.endX,speed),0,lerp(source.z,fieldPlay.endZ,speed));
-   f.arms[0].rotation.x=t>.73?-1.22*clamp((t-.73)/.27,0,1):0;
-   f.legs[0].rotation.x=t<1?Math.sin(t*Math.PI*10)*.35:0;f.legs[1].rotation.x=-f.legs[0].rotation.x;
+  if(fieldPlay.catchPlay){
+   // 外野手拼命追高飛球：跑向落點、手套跟著舉起；接殺進手套、差一點在面前落地、或越過頭頂落地。
+   const f=fielders[fieldPlay.outfielderIndex],source=fieldPlay.outfielderStart;
+   const variant=fieldPlay.catchVariant;
+   const stopZ=fieldPlay.endZ+(variant==='caught'?.45:variant==='drop-front'?2.1:3.4);
+   const t=clamp(elapsed/fieldPlay.eventTime,0,1);
+   const travel=clamp(elapsed/Math.max(.6,fieldPlay.eventTime-.25),0,1);
+   const ease=travel*travel*(3-2*travel);
+   const px=lerp(source.x,fieldPlay.endX,ease),pz=lerp(source.z,stopZ,ease);
+   if(travel<1)runTo(f,px,pz);
+   else{f.group.position.set(px,0,pz);f.group.rotation.x=0;
+    f.legs.forEach((leg,i)=>{leg.rotation.x=i?.10:-.14;if(leg.userData.knee)leg.userData.knee.rotation.x=-.18});
+    const faceYaw=Math.atan2(-(fieldPlay.endX-px),-(fieldPlay.endZ-pz));
+    let dy=faceYaw-f.group.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));
+    f.group.rotation.y+=dy*.18;
+   }
+   const raise=easeSignal((t-.55)/.45);
+   if(elapsed<fieldPlay.eventTime){
+    const gloveY=variant==='drop-front'?lerp(.72,.55,raise):lerp(.72,Math.min(fieldPlay.catchHeight,2.08),raise);
+    f.arms[1].rotation.x=lerp(-.45,variant==='drop-front'?1.45:2.78,raise);
+    f.arms[1].userData.elbow.rotation.x=lerp(.42,.12,raise);
+    f.arms[0].rotation.x=lerp(-.34,.55,raise);
+    if(f.glove)f.glove.position.set(.30,gloveY,variant==='drop-front'?-.62:-.34);
+    f.body.rotation.x=variant==='drop-front'?.38*raise:.10;
+   }else if(fieldPlay.flyCaught){
+    const settle=easeSignal((elapsed-fieldPlay.eventTime)/.45);
+    f.arms[1].rotation.x=lerp(2.78,1.12,settle);
+    f.arms[1].userData.elbow.rotation.x=lerp(.12,.55,settle);
+    if(f.glove)f.glove.position.set(.30,lerp(Math.min(fieldPlay.catchHeight,2.08),1.28,settle),-.38);
+    f.body.rotation.x=.06;
+    let dy=Math.PI-f.group.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));
+    f.group.rotation.y+=dy*.10;
+   }else{
+    const settle=easeSignal((elapsed-fieldPlay.eventTime)/.5);
+    f.arms[1].rotation.x=lerp(variant==='drop-front'?1.45:2.78,-.30,settle);
+    if(f.glove)f.glove.position.set(.24,lerp(variant==='drop-front'?.55:Math.min(fieldPlay.catchHeight,2.08),.72,settle),-.40);
+    f.body.rotation.x=.12;
+    if(elapsed>fieldPlay.eventTime+.35){
+     const target=clampInsideField(ball.position.x,ball.position.z);
+     const chase=clamp((elapsed-fieldPlay.eventTime-.35)/1.1,0,1);
+     runTo(f,lerp(px,target.x,chase*.8),lerp(pz,target.z,chase*.8));
+    }
+   }
   }
   if(fieldPlay.kind==='base'||fieldPlay.kind==='double'){
    const f=fielders[fieldPlay.fielderIndex],e=clamp(elapsed/(fieldPlay.fieldingTime||1.05),0,1);
@@ -3632,7 +3710,7 @@ pitcher.legs[0].rotation.x=Math.sin(t*Math.PI)*.65;catcher.arms[0].rotation.x=-.
     }
    }
   }
-  if(['line','fence'].includes(fieldPlay.kind)&&!fieldPlay.flyCaught&&fieldPlay.fielderStarts){
+  if(['line','fence'].includes(fieldPlay.kind)&&!fieldPlay.catchPlay&&fieldPlay.fielderStarts){
    const chaseIndex=fieldPlay.endX<-18?4:fieldPlay.endX>18?6:5;
    const chaser=fielders[chaseIndex],start=fieldPlay.fielderStarts[chaseIndex];
    const landing=clampInsideField(fieldPlay.endX,fieldPlay.endZ);
@@ -3710,7 +3788,7 @@ pitcher.legs[0].rotation.x=Math.sin(t*Math.PI)*.65;catcher.arms[0].rotation.x=-.
   let time=angle===0?opening.start+elapsed*rate:Math.min(detail.end,detail.start+local*detailRate);
   if(angle===2&&air)time=Math.min(time,opening.event);
   showRecordedFieldReplayFrame(time/p.duration,angle);
-  const labels=p.kind==='line'?['白線側拍','落點俯視']:p.kind==='fence'?(p.flyCaught?['外野追球','接殺特寫']:['外野牆側拍','黃線特寫']):['壘線側拍','壘包低角度'];
+  const labels=p.kind==='line'?['白線側拍','落點俯視']:p.kind==='fence'?(p.catchPlay?['外野追球','手套特寫']:['外野牆側拍','黃線特寫']):['壘線側拍','壘包低角度'];
   $('fieldReviewStatus').textContent=['① 原判視角','② '+labels[0],'③ '+labels[1]][angle];
   $('fieldReviewTiming').textContent=angle===2&&air&&time===opening.event?'關鍵瞬間定格':(angle===0?rate:detailRate)+' 倍速';
   if(elapsed>=firstDuration+detailDuration*2){
@@ -3724,22 +3802,21 @@ pitcher.legs[0].rotation.x=Math.sin(t*Math.PI)*.65;catcher.arms[0].rotation.x=-.
  else if(state==='field-review-verdict'){elapsed+=dt;animateFieldVerdict(elapsed);if(elapsed>=2.4)finishFieldCall()}
  else if(state==='challenge'){elapsed+=dt;animateCapTap(pitch.challengeActor,elapsed);if(elapsed>=1.4)startReplay()}
  else if(state==='replay'){
-  elapsed+=dt;const duration=3.1,u=clamp(elapsed/duration,0,1);
-  // 先捕手正後方慢動作看球進壘，球到本壘後鏡頭繞過內野轉到投手後方正對好球帶。
+  elapsed+=dt;const duration=4.4,u=clamp(elapsed/duration,0,1);
+  // 照影片：正面軌跡快速進壘停在好球帶邊 → 亮判決停留 → 繞 180° → 推近特寫。
   activeCamera=absViewCamera;
-  $('replayStatus').textContent=u<.42?'ABS · 捕手角度慢動作':'ABS · 繞到側面看落點';
-  const bt=clamp(u/.46,0,1),be=bt*bt*(3-2*bt);
+  $('replayStatus').textContent=u<.28?'ABS · 軌跡追蹤':u<.45?'ABS · '+(pitch.correct?'STRIKE':'BALL'):u<.78?'ABS · 繞行確認':'ABS · 放大判讀';
+  const bt=clamp((u-.06)/.22,0,1),be=bt*bt*(3-2*bt);
   ball.position.copy(pathAt(pitch,be*(-MOUND_Z-.35)/(1.35-MOUND_Z-.35)));
-  if(trace)trace.geometry.setDrawRange(0,Math.floor((trace.userData.fullDraw||0)*bt));
-  const pt=.30+.45*be;
-  pitcher.arms[1].rotation.x=pt<.35?lerp(.42,-1.15,easeSignal(pt/.35)):pt<.62?lerp(-1.15,2.75,easeSignal((pt-.35)/.27)):lerp(2.75,1.15,easeSignal((pt-.62)/.38));
-  pitcher.arms[1].userData.elbow.rotation.x=pt<.35?.9:pt<.62?lerp(.9,.15,easeSignal((pt-.35)/.27)):.35;
-  pitcher.legs[0].rotation.x=Math.sin(pt*Math.PI)*.65;
+  if(bt>=1)ball.position.set(pitch.x,pitch.y,0);
+  if(trace){trace.geometry.setDrawRange(0,Math.floor((trace.userData.fullDraw||0)*bt));
+   traceMat.opacity=u<.45?.92:lerp(.92,0,clamp((u-.45)/.18,0,1));}
   positionAbsReplayCamera(u);
   if(u>=1)beginZoom();
  }
  else if(state==='zoom'){
-  elapsed+=dt;const u=clamp(elapsed/1.75,0,1),ease=u*u*(3-2*u);
+  elapsed+=dt;const u=clamp(elapsed/1.6,0,1),ease=u*u*(3-2*u);
+  ball.scale.setScalar(lerp(1,2.30,ease));
   updateAbsViewCamera(lerp(1,inspectZoom,ease),ease);
   if(u>=1)revealVerdict();
  }
@@ -3753,7 +3830,7 @@ pitcher.legs[0].rotation.x=Math.sin(t*Math.PI)*.65;catcher.arms[0].rotation.x=-.
 function isAirPlay(p){return p.kind==='line'||p.kind==='fence'}
 function fieldReviewOpening(play){
  if(isAirPlay(play)){
-  const event=play.flyCaught?play.catchTime:(play.landingTime??play.duration*WALL_T);
+  const event=play.catchPlay?play.eventTime:(play.landingTime??play.duration*WALL_T);
   return {event,start:Math.max(0,event-.85),end:Math.min(play.duration,event+(play.kind==='line'?.85:.65))};
  }
  const {runnerArrival,throwArrival,duration}=play;
@@ -3762,7 +3839,7 @@ function fieldReviewOpening(play){
 }
 const verdictCamera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.05,310);
 let verdictUmpire=null;
-const CALL_LABELS={SAFE:'SAFE 安全上壘',OUT:'OUT 出局',FAIR:'FAIR 界內球',FOUL:'FOUL 界外球',
+const CALL_LABELS={SAFE:'SAFE 安全上壘',OUT:'OUT 出局','NO CATCH':'NO CATCH 未接殺 · 落地安打',FAIR:'FAIR 界內球',FOUL:'FOUL 界外球',
  'HOME RUN':'HOME RUN 全壘打','IN PLAY':'IN PLAY 場內球'};
 function showFieldReviewVerdict(){
  state='field-review-verdict';elapsed=0;updateHud();
@@ -3795,13 +3872,13 @@ function showFieldReviewVerdict(){
   :d.right?'挑戰失敗 · 維持原判':'挑戰成功 · 改判';
  $('pitchMeta').classList.add('hidden');$('fieldLegend').classList.add('hidden');
  $('fieldReviewTitle').textContent=outcomeText;
- $('fieldReviewStatus').textContent=CALL_LABELS[finalCall];
+ $('fieldReviewStatus').textContent=fieldPlay.catchPlay&&finalCall==='OUT'?'OUT 接殺出局':CALL_LABELS[finalCall];
  $('fieldReviewTiming').textContent=d.value===finalCall?'':'原判 '+d.value+' → 改判 '+finalCall;
  $('fieldReviewRuling').textContent=reviewDetail(fieldPlay)
   +(d.challenger==='crew'?'':d.right?'｜挑戰次數 −1':'｜保留挑戰次數')
   +(d.right?'':'｜誤判，信任度 −18');
  $('fieldReviewRuling').style.color=d.right?'#9cf1c4':'#ffb3a3';
- $('hint').textContent=outcomeText+'：'+CALL_LABELS[finalCall];
+ $('hint').textContent=outcomeText+'：'+(fieldPlay.catchPlay&&finalCall==='OUT'?'OUT 接殺出局':CALL_LABELS[finalCall]);
 }
 function animateFieldVerdict(seconds){
  if(!verdictUmpire)return;
