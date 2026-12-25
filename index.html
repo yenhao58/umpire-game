@@ -179,7 +179,9 @@ button:focus-visible,select:focus-visible{outline:3px solid #facc15;outline-offs
 .review-card.official{background:#12384bf4;border-color:#77bacfbb}.review-card.official strong{color:#9ff5d4}
 /* ABS 只保留真實追蹤球體與好球帶的比例視圖，不再覆蓋巨型裝飾棒球。 */
 #reviewBall{display:none!important}
-.abs-verdict{top:auto;bottom:19%;display:block;width:min(94vw,560px)}
+.abs-verdict{top:auto;bottom:24%;display:block;width:min(94vw,560px)}
+.panel.abs-result-panel h2,.panel.abs-result-panel p{display:none!important}
+.panel.abs-result-panel{width:auto!important;min-width:0;padding:10px}
 .verdict-pill{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff;border-radius:10px;padding:12px 18px;box-shadow:0 8px 28px rgba(0,0,0,.45)}
 #verdictDecision{color:#14213d;font-size:clamp(16px,4.6vw,30px);font-weight:900;letter-spacing:.02em;white-space:nowrap}
 .count-box{display:flex;flex-direction:column;align-items:flex-end;line-height:1}
@@ -3537,9 +3539,9 @@ function startReplay(){
 const absArrow=new THREE.Group();absArrow.visible=false;scene.add(absArrow);
 {
  const arrowMat=new THREE.MeshBasicMaterial({color:0xffffff,depthTest:false});
- const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.0035,.0035,1,8),arrowMat);shaft.name='shaft';shaft.renderOrder=9;absArrow.add(shaft);
+ const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.0028,.0028,1,8),arrowMat);shaft.name='shaft';shaft.renderOrder=9;absArrow.add(shaft);
  for(const name of ['headA','headB']){
-  const head=new THREE.Mesh(new THREE.ConeGeometry(.011,.034,12),arrowMat);head.name=name;head.renderOrder=9;absArrow.add(head);
+  const head=new THREE.Mesh(new THREE.ConeGeometry(.0075,.024,12),arrowMat);head.name=name;head.renderOrder=9;absArrow.add(head);
  }
 }
 function showAbsArrow(){
@@ -3556,13 +3558,12 @@ function showAbsArrow(){
  const bx=pitch.x-ux*BALL_RADIUS,by=pitch.y-uy*BALL_RADIUS;
  const gap=Math.hypot(bx-ex,by-ey),drawLen=Math.max(gap,.045);
  const mx=(ex+bx)/2,my=(ey+by)/2,ang=Math.atan2(uy,ux);
- const shaft=absArrow.getObjectByName('shaft');
+ const shaft=absArrow.getObjectByName('shaft');absArrow.getObjectByName('headB').visible=false;
  shaft.scale.set(1,drawLen,1);shaft.position.set(mx,my,-.035);shaft.rotation.z=ang-Math.PI/2;
  const headA=absArrow.getObjectByName('headA'),headB=absArrow.getObjectByName('headB');
- const headScale=clamp(gap/.07,.55,1),headLen=.034*headScale;
- headA.scale.set(headScale,headScale,headScale);headB.scale.set(headScale,headScale,headScale);
+ const headScale=clamp(gap/.06,.6,1),headLen=.024*headScale;
+ headA.scale.set(headScale,headScale,headScale);headB.visible=false;
  headA.position.set(ex+ux*headLen/2,ey+uy*headLen/2,-.035);headA.rotation.z=ang+Math.PI/2;
- headB.position.set(bx-ux*headLen/2,by-uy*headLen/2,-.035);headB.rotation.z=ang-Math.PI/2;
  absArrow.visible=true;
 }
 const touchGlow=(()=>{
@@ -3575,6 +3576,7 @@ const touchGlow=(()=>{
  glow.visible=false;glow.renderOrder=4;scene.add(glow);return glow;
 })();
 function updateTouchGlow(){
+ if(!['zoom','verdict','result'].includes(state)){touchGlow.visible=false;return}
  if(!pitch){touchGlow.visible=false;return}
  const outside=closestDistance(pitch.x,pitch.y);
  const insideEdge=Math.min(pitch.x-ZONE.xMin,ZONE.xMax-pitch.x,pitch.y-ZONE.yMin,ZONE.yMax-pitch.y);
