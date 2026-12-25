@@ -992,13 +992,12 @@ const mound=mesh(new THREE.LatheGeometry(moundProfile,44),dirtMat);
 mound.scale.set(1.12,1,.82);mound.position.set(0,.012,MOUND_Z);
 mound.receiveShadow=true;mound.castShadow=true;
 const rubber=mesh(new THREE.BoxGeometry(.61,.028,.15),white);rubber.position.set(0,.272,MOUND_Z);
-// 壘包紅土切口沿壘線拉長（滑壘區），不是正圓。
-dirtPatch(1.86,1.24,BASE_POSITIONS[0].x-.32,BASE_POSITIONS[0].z+.32,Math.PI/4,.021,dirtEdgeMat);
-dirtPatch(1.68,1.08,BASE_POSITIONS[0].x-.32,BASE_POSITIONS[0].z+.32,Math.PI/4,.023);
-dirtPatch(1.90,1.28,BASE_POSITIONS[1].x,BASE_POSITIONS[1].z+.38,0,.021,dirtEdgeMat);
-dirtPatch(1.72,1.12,BASE_POSITIONS[1].x,BASE_POSITIONS[1].z+.38,0,.023);
-dirtPatch(1.86,1.24,BASE_POSITIONS[2].x+.32,BASE_POSITIONS[2].z+.32,-Math.PI/4,.021,dirtEdgeMat);
-dirtPatch(1.68,1.08,BASE_POSITIONS[2].x+.32,BASE_POSITIONS[2].z+.32,-Math.PI/4,.023);
+// 壘包紅土切口：正圓、置中壘包，只微偏本壘滑壘側。
+for(const [bx,bz,r] of [[BASE_POSITIONS[0].x,BASE_POSITIONS[0].z,2.25],[BASE_POSITIONS[1].x,BASE_POSITIONS[1].z,2.05],[BASE_POSITIONS[2].x,BASE_POSITIONS[2].z,2.25]]){
+ const toward=Math.hypot(bx,bz),ox=-bx/toward*.28,oz=-bz/toward*.28;
+ dirtPatch(r+.28,r+.28,bx+ox,bz+oz,0,.021,dirtEdgeMat);
+ dirtPatch(r,r,bx+ox,bz+oz,0,.023);
+}
 
 function groundStripe(x1,z1,x2,z2,width,material,height=.035){
  const dx=x2-x1,dz=z2-z1,o=mesh(new THREE.BoxGeometry(width,.012,Math.hypot(dx,dz)),material);
@@ -2889,7 +2888,7 @@ function showRecordedFieldReplayFrame(progress,angle=0){
   // 牆頂碰撞可能發生在兩幀之間，依同一顆球已保存的軌跡參數取樣。
   ball.position.copy(battedBallAt(fieldPlay,clamp(progress,0,1)));
   if(angle===0){fieldCamera.zoom=1;fieldCamera.updateProjectionMatrix();return}
-  const p=fieldPlay,cam=angle===1?fieldReplaySideCamera:fieldReplayLowCamera;
+  const p=fieldPlay,cam=angle===1?fieldReplaySideCamera:fieldReplayLowCamera;cam.fov=isPortraitPhone()?(angle===1?62:58):(angle===1?43:39);
   const b=ball.position,wide=angle===1,side=p.side;
   cam.zoom=1;
   if(p.kind==='line'){
@@ -2911,6 +2910,7 @@ function showRecordedFieldReplayFrame(progress,angle=0){
   const base=BASE_POSITIONS[fieldPlay.baseIndex===2?2:fieldPlay.baseIndex===1?1:0];
   const side=fieldPlay.umpireRole==='third'?-1:1;
   const cam=angle===1?fieldReplaySideCamera:fieldReplayLowCamera;
+  cam.fov=isPortraitPhone()?(angle===1?62:58):(angle===1?43:39);
   if(angle===1){
    cam.position.set(base.x+side*5.7,2.15,base.z-7.3);
    cam.lookAt(base.x,.83,base.z);
