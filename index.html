@@ -2474,6 +2474,7 @@ function simulateBattedTrajectory(play){
    if(vr>0){vel.x-=1.25*vr*ux;vel.z-=1.25*vr*uz}
   }
   if(pos.y<=seatSurface&&vel.y<0){
+   if(!landed&&play.kind==='line'){play.landingX=pos.x;play.landingZ=pos.z}
    pos.y=seatSurface;
    const impact=-vel.y;
    if(impact>1.15){
@@ -2500,6 +2501,10 @@ function simulateBattedTrajectory(play){
   }
  }
  play.trajectory={dt,samples};
+ if(play.kind==='line'&&Number.isFinite(play.landingX)){
+  const offset=(Math.abs(play.landingX)+play.landingZ-PLATE_HALF)/Math.SQRT2-LINE_HALF-BALL_RADIUS;
+  play.truth=offset<=0?'FAIR':'FOUL';
+ }
  play.bounceTimes=bounceTimes;
  play.bounceSoundIndex=0;
  return play;
@@ -3250,7 +3255,38 @@ function startRetrievePlay(){
  state='field-retrieve';elapsed=0;ball.visible=true;
  $('hint').textContent='界內球繼續進行 · 野手撿球回傳內野，教練之後再決定挑戰';
 }
+function advanceRunnersDuringHit(totalSeconds){
+ const play=fieldPlay;
+ if(!play||play.flyCaught||(play.kind==='line'&&play.truth==='FOUL'))return;
+ if(!['line','fence'].includes(play.kind))return;
+ const hitBases=play.hitBases||1;
+ if(contactRunner&&hitBases<4){
+  const totalTime=play.runnerArrival+Math.max(0,hitBases-1)*2.3;
+  positionContactRunner(contactRunner,hitBases-1,clamp(totalSeconds/totalTime,0,.985));
+ }
+ for(const plan of play.runnerPlans||[]){
+  if(plan.goal<=plan.start)continue;
+  const checkpoints=[];
+  for(let i=plan.start+1;i<=Math.min(plan.goal,2);i++)checkpoints.push(BASE_POSITIONS[i]);
+  if(plan.goal>=3)checkpoints.push({x:0,z:0});
+  if(!checkpoints.length)continue;
+  const start=plan.start===0&&play.firstLead?play.firstLead:BASE_POSITIONS[plan.start];
+  const path=[start,...checkpoints];
+  const legs=path.slice(1).map((pt,i)=>Math.hypot(pt.x-path[i].x,pt.z-path[i].z));
+  const totalDist=legs.reduce((a,b)=>a+b,0);
+  let remain=clamp(totalSeconds/2.3*BASE_DISTANCE,0,totalDist*.985);
+  for(let i=0;i<legs.length;i++){
+   if(remain<=legs[i]||i===legs.length-1){
+    const u=legs[i]?clamp(remain/legs[i],0,1):1;
+    runTo(plan.runner,lerp(path[i].x,path[i+1].x,u),lerp(path[i].z,path[i+1].z,u));
+    break;
+   }
+   remain-=legs[i];
+  }
+ }
+}
 function animateRetrievePlay(seconds){
+ advanceRunnersDuringHit(fieldPlay.duration+seconds);
  const r=retrievePlay;if(!r)return true;
  const {chaser,receiver,ballStart}=r;
  if(seconds<r.runTime){
@@ -3311,7 +3347,7 @@ const baseballCanvas=document.createElement('canvas');baseballCanvas.width=256;b
 const baseballTexture=new THREE.CanvasTexture(baseballCanvas);baseballTexture.encoding=THREE.sRGBEncoding;
 const ball=mesh(new THREE.SphereGeometry(BALL_RADIUS,24,18),new THREE.MeshPhongMaterial({map:baseballTexture,shininess:34,specular:0x888888,emissive:0xa79c86,emissiveIntensity:.55}));ball.visible=false;ball.castShadow=true;
 let lastBallPosition=ball.position.clone();
-const ballShadow=mesh(new THREE.CircleGeometry(.17,20),
+const ballShadow=mesh(new THREE.CircleGeometry(.06,20),
  new THREE.MeshBasicMaterial({color:0x07130d,transparent:true,opacity:.34,depthWrite:false}));
 ballShadow.rotation.x=-Math.PI/2;ballShadow.position.y=.052;ballShadow.visible=false;
 const ballTrailGeo=new THREE.BufferGeometry();
@@ -3386,9 +3422,9 @@ function updateBallShadowAndDust(dt){
  if(ballShadow.visible){
   const height=Math.max(0,ball.position.y-BALL_RADIUS);
   ballShadow.position.x=ball.position.x;ballShadow.position.z=ball.position.z;
-  const scale=1+Math.min(2.2,height*.16);
+  const scale=1+Math.min(.9,height*.055);
   ballShadow.scale.set(scale,scale,1);
-  ballShadow.material.opacity=.36/(1+height*.22);
+  ballShadow.material.opacity=.30/(1+height*.18);
  }
  for(const sprite of dustPool){
   if(!sprite.visible)continue;
@@ -3868,9 +3904,11 @@ pitcher.legs[0].rotation.x=Math.sin(t*Math.PI)*.65;catcher.arms[0].rotation.x=-.
    else if(fieldPlay.kind==='line'&&fieldPlay.truth==='FOUL'){
    const runnerTime=elapsed<1.35?elapsed/2.15:Math.max(0,.63-(elapsed-1.35)/2.6);
    positionContactRunner(contactRunner,0,runnerTime);
+  }else if(['line','fence'].includes(fieldPlay.kind)&&!fieldPlay.flyCaught){
+   advanceRunnersDuringHit(elapsed);
   }else{const runnerTime=clamp(elapsed/fieldPlay.runnerArrival,0,1);positionContactRunner(contactRunner,0,runnerTime)}
   }
-  runContactRunners(fieldPlay,elapsed);
+  if(!(['line','fence'].includes(fieldPlay.kind)&&!fieldPlay.flyCaught))runContactRunners(fieldPlay,elapsed);
   if(u>=1)fieldPlay.ended=true;
   captureFieldReplayFrame();
   if(umpireRole==='plate'){
