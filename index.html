@@ -3526,9 +3526,9 @@ function startReplay(){
 const absArrow=new THREE.Group();absArrow.visible=false;scene.add(absArrow);
 {
  const arrowMat=new THREE.MeshBasicMaterial({color:0xffffff,depthTest:false});
- const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.009,.009,1,8),arrowMat);shaft.name='shaft';shaft.renderOrder=9;absArrow.add(shaft);
+ const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.0035,.0035,1,8),arrowMat);shaft.name='shaft';shaft.renderOrder=9;absArrow.add(shaft);
  for(const name of ['headA','headB']){
-  const head=new THREE.Mesh(new THREE.ConeGeometry(.030,.080,12),arrowMat);head.name=name;head.renderOrder=9;absArrow.add(head);
+  const head=new THREE.Mesh(new THREE.ConeGeometry(.011,.034,12),arrowMat);head.name=name;head.renderOrder=9;absArrow.add(head);
  }
 }
 function showAbsArrow(){
@@ -3547,10 +3547,10 @@ function showAbsArrow(){
  const shaft=absArrow.getObjectByName('shaft');
  shaft.scale.set(1,drawLen,1);shaft.position.set(mx,my,-.035);shaft.rotation.z=ang-Math.PI/2;
  const headA=absArrow.getObjectByName('headA'),headB=absArrow.getObjectByName('headB');
- const headScale=clamp(gap/.10,.42,1);
+ const headScale=clamp(gap/.07,.55,1),headLen=.034*headScale;
  headA.scale.set(headScale,headScale,headScale);headB.scale.set(headScale,headScale,headScale);
- headA.position.set(ex+ux*.012,ey+uy*.012,-.035);headA.rotation.z=ang+Math.PI/2;
- headB.position.set(bx-ux*.012,by-uy*.012,-.035);headB.rotation.z=ang-Math.PI/2;
+ headA.position.set(ex+ux*headLen/2,ey+uy*headLen/2,-.035);headA.rotation.z=ang+Math.PI/2;
+ headB.position.set(bx-ux*headLen/2,by-uy*headLen/2,-.035);headB.rotation.z=ang-Math.PI/2;
  absArrow.visible=true;
 }
 function beginZoom(){
