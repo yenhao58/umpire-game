@@ -680,8 +680,8 @@ function createCanvasFallbackRenderer(){
    segment([x,height*.165],[next,height*.055],'rgba(138,152,157,.35)',1);
    if(i%2===0)segment([x,height*.177],[next-height*.024,height*.177],'#d9e4eb',2);
   }
-  for(let tier=0;tier<4;tier++){let y=height*(.24+tier*.05);ctx.fillStyle=['#252c2f','#20272b','#343a39','#252f2c'][tier];ctx.fillRect(0,y,width,height*.048);ctx.fillStyle=tier%2?'#773047':'#325682';ctx.fillRect(0,y,width,height*.007);
-   for(let j=0;j<135;j++){const seed=(j*71+tier*29)%137,x=(j+.5)*width/135;ctx.fillStyle=seed%6===0?'#9a8c73':seed%4===0?'#697273':'#41484b';ctx.fillRect(x,y+5+seed%13,Math.max(1,width/270),Math.max(2,height*.009));}}
+  for(let tier=0;tier<4;tier++){let y=height*(.24+tier*.05);ctx.fillStyle=['#252c2f','#20272b','#343a39','#252f2c'][tier];ctx.fillRect(0,y,width,height*.048);ctx.fillStyle='#a31626';ctx.fillRect(0,y,width,height*.007);
+   for(let j=0;j<135;j++){const seed=(j*71+tier*29)%137,x=(j+.5)*width/135;ctx.fillStyle=seed%6===0?'#2c3134':seed%4===0?'#c9cbc6':'#9fa4a5';ctx.fillRect(x,y+5+seed%13,Math.max(1,width/270),Math.max(2,height*.009));}}
   // 2D 相容模式也提供相同的藍色球場大螢幕，而非單純深色方塊。
   if(activeCamera===camera||activeCamera===baseCamera){
    const bw=Math.min(width*(width<650?.68:.40),440),bh=bw*.47,bx=(width-bw)/2,by=height*.145;
@@ -692,14 +692,14 @@ function createCanvasFallbackRenderer(){
    for(let j=0;j<3;j++){const colx=bx+5+j*(bw-10)/3,cw=(bw-14)/3;ctx.fillStyle='#153653';ctx.fillRect(colx,by+bh*.26,cw,bh*.53);ctx.fillStyle='#6bade0';ctx.fillRect(colx,by+bh*.26,cw,bh*.15);ctx.fillStyle='#deeff8';ctx.textAlign='center';ctx.font=`bold ${Math.max(8,bw*.033)}px sans-serif`;ctx.fillText(types[j],colx+cw/2,by+bh*.375);ctx.font=`bold ${Math.max(12,bw*(j===1?.048:.063))}px sans-serif`;ctx.fillText(values[j],colx+cw/2,by+bh*.64)}
    ctx.fillStyle='#d59432';ctx.fillRect(bx+4,by+bh*.81,bw-8,bh*.15);ctx.fillStyle='#13283d';ctx.textAlign='center';ctx.font=`bold ${Math.max(8,bw*.031)}px sans-serif`;ctx.fillText('HOME PLATE  ·  MAKE THE CALL',bx+bw/2,by+bh*.925);
   }
-  ctx.fillStyle='#1d4a31';ctx.fillRect(0,height*.39,width,height*.61);ctx.fillStyle='#245c39';ctx.beginPath();ctx.moveTo(-width*.08,height*.43);ctx.lineTo(width*1.08,height*.43);ctx.lineTo(width*.98,height);ctx.lineTo(width*.02,height);ctx.fill();
-  for(let i=0;i<7;i++){polygon([[-width*.2,height*(.43+i*.09)],[width*1.2,height*(.43+i*.09)],[width*1.2,height*(.47+i*.09)],[-width*.2,height*(.47+i*.09)]],i%2?'rgba(20,61,38,.35)':'rgba(52,112,72,.28)')}
+  ctx.fillStyle='#9c4f30';ctx.fillRect(0,height*.39,width,height*.61);ctx.fillStyle='#a85434';ctx.beginPath();ctx.moveTo(-width*.08,height*.43);ctx.lineTo(width*1.08,height*.43);ctx.lineTo(width*.98,height);ctx.lineTo(width*.02,height);ctx.fill();
+  for(let i=0;i<7;i++){polygon([[-width*.2,height*(.43+i*.09)],[width*1.2,height*(.43+i*.09)],[width*1.2,height*(.47+i*.09)],[-width*.2,height*(.47+i*.09)]],i%2?'rgba(112,48,28,.30)':'rgba(214,132,92,.22)')}
   // 2D 相容畫面採相同的測距模型：鑽石狀外野、真實壘距、連續界線和黃色標竿。
   // 壘審鏡頭在內野扇形內側；避免投影鏡頭背後的頂點形成巨大扭曲三角形。
-  if(activeCamera!==fieldCamera)polygon([proj(0,.016,0),...OUTFIELD_PROFILE.map(([x,z])=>proj(x,.016,z))],'#245c39');
+  if(activeCamera!==fieldCamera)polygon([proj(0,.016,0),...OUTFIELD_PROFILE.map(([x,z])=>{const r=Math.hypot(x,z),k=(r-4.7)/r;return proj(x*k,.016,z*k)})],'#357a49');
   // 大巨蛋內野採人工草皮，不能再用整片紅土扇形和交叉紅土壘線。
   const fan=[[0,.03,0]];for(let i=0;i<=40;i++){const a=-Math.PI/4-i*Math.PI/2/40;fan.push([30.4*Math.cos(a),.03,30.4*Math.sin(a)])}
-  if(activeCamera!==fieldCamera)polygon(fan.map(v=>proj(...v)),'#28613e');
+  if(activeCamera!==fieldCamera)polygon(fan.map(v=>proj(...v)),'#357a49');
   // 與3D場景使用相同尺寸的五角形本壘：17吋=0.4318公尺，而非固定的4像素小菱形。
   if(activeCamera!==fieldCamera){
    const homePatchBack=activeCamera===camera?2.22:3.35;
@@ -857,30 +857,57 @@ const white=new THREE.MeshBasicMaterial({color:0xf2f1e8});
 const yellow=new THREE.MeshBasicMaterial({color:0xffd624});
 const dirt=mat(0x7d5138);
 
-// 人工草皮：棋盤式割草紋＋纖維噪點。台北大巨蛋界外區也是草皮，
-// 不再用整片橘色扇形冒充界外區；只有警戒跑道、本壘、投手丘與壘包周圍是土色。
+// 依座位實拍：界內是均勻淺中綠人工草皮（幾乎無割草條紋），
+// 界外區與警戒區是整圈橘紅色人工面材，包住綠色比賽區。
 const turfTexture=surfaceMap(256,256,c=>{
- const greens=['#265e3a','#255d39','#265e3a','#255d39'];
- for(let y=0;y<2;y++)for(let x=0;x<2;x++){c.fillStyle=greens[y*2+x];c.fillRect(x*128,y*128,128,128)}
+ c.fillStyle='#39784c';c.fillRect(0,0,256,256);
  let n=9182;const rand=()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296);
  for(let i=0;i<26000;i++){
-  c.fillStyle=rand()<.5?'rgba(18,54,34,.20)':'rgba(126,184,132,.16)';
+  c.fillStyle=rand()<.5?'rgba(24,74,42,.16)':'rgba(140,196,150,.13)';
   c.fillRect(rand()*256,rand()*256,1,1+rand()*3);
  }
+ // 極淡的人工草皮拼縫，不做傳統深淺割草條。
+ c.fillStyle='rgba(20,64,38,.18)';c.fillRect(0,0,2,256);c.fillRect(0,0,256,2);
 },42,45);
 turfTexture.anisotropy=8;
-const ground=mesh(new THREE.PlaneGeometry(330,350),new THREE.MeshLambertMaterial({map:turfTexture,color:0xb4c2b4}));
+const foulSurfaceTexture=surfaceMap(256,256,c=>{
+ c.fillStyle='#9e5133';c.fillRect(0,0,256,256);
+ let n=7331;const rand=()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296);
+ for(let i=0;i<22000;i++){
+  c.fillStyle=rand()<.5?'rgba(112,48,28,.20)':'rgba(214,132,92,.18)';
+  c.fillRect(rand()*256,rand()*256,1+rand()*2,1+rand()*2);
+ }
+ c.fillStyle='rgba(96,40,24,.22)';c.fillRect(0,0,2,256);c.fillRect(0,0,256,2);
+},92,98);
+foulSurfaceTexture.anisotropy=8;
+// 底層整片橘紅界外／警戒面材，綠色界內區再疊上去（警戒帶留橘紅）。
+const ground=mesh(new THREE.PlaneGeometry(330,350),
+ new THREE.MeshLambertMaterial({map:foulSurfaceTexture,color:0xbfae9f}));
 ground.rotation.x=-Math.PI/2;ground.position.z=-38;ground.receiveShadow=true;
-// 內野草皮略亮，維持人工草皮一體感，不畫紅土扇形。
-const infieldShape=new THREE.Shape();infieldShape.moveTo(0,0);
-for(let i=0;i<=48;i++){const a=Math.PI/4+i*Math.PI/2/48;infieldShape.lineTo(Math.cos(a)*30.4,Math.sin(a)*30.4)}
-infieldShape.closePath();
-const infieldTexture=turfTexture.clone();infieldTexture.repeat.set(.085,.085);infieldTexture.needsUpdate=true;
-const infieldSkin=mesh(new THREE.ShapeGeometry(infieldShape),new THREE.MeshLambertMaterial({map:infieldTexture,color:0xc2d2c0}));
-infieldSkin.rotation.x=-Math.PI/2;infieldSkin.position.y=.012;infieldSkin.receiveShadow=true;
+const fairShape=new THREE.Shape();fairShape.moveTo(0,0);
+for(const [wx,wz] of [...OUTFIELD_PROFILE].reverse()){
+ const r=Math.hypot(wx,wz),inner=(r-4.7)/r;
+ fairShape.lineTo(wx*inner,-wz*inner);
+}
+fairShape.closePath();
+const fairTexture=turfTexture.clone();fairTexture.repeat.set(.26,.26);fairTexture.needsUpdate=true;
+const fairTerritory=mesh(new THREE.ShapeGeometry(fairShape),
+ new THREE.MeshLambertMaterial({map:fairTexture,color:0xbcc8bc,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1}));
+fairTerritory.rotation.x=-Math.PI/2;fairTerritory.position.y=.012;fairTerritory.receiveShadow=true;fairTerritory.frustumCulled=false;
+// 內野後方白色弧線（實拍可見），壘間路徑維持綠色。
+{
+ const arcPoints=[];
+ for(let i=0;i<=48;i++){
+  const a=Math.PI/4+i*Math.PI/2/48;
+  arcPoints.push(new THREE.Vector3(Math.cos(a)*30.4,.03,-Math.sin(a)*30.4));
+ }
+ const arc=mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arcPoints),64,.055,5,false),
+  new THREE.MeshBasicMaterial({color:0xe8e6da}));
+ arc.scale.y=.35;
+}
 
 const dirtTexture=surfaceMap(256,256,c=>{
- c.fillStyle='#6d4530';c.fillRect(0,0,256,256);
+ c.fillStyle='#9c4f30';c.fillRect(0,0,256,256);
  let n=4411;const rand=()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296);
  for(let i=0;i<15000;i++){
   c.fillStyle=['rgba(66,39,29,.28)','rgba(166,112,79,.25)','rgba(109,69,48,.30)','rgba(190,143,105,.20)'][i%4];
@@ -908,8 +935,8 @@ function groundStripe(x1,z1,x2,z2,width,material,height=.035){
  o.position.set((x1+x2)/2,height,(z1+z2)/2);o.rotation.y=Math.atan2(dx,dz);
  o.receiveShadow=true;return o;
 }
-// 警戒跑道：外野牆腳下與兩側看台前緣的窄幅紅棕色跑道。
-const warningTrackMat=new THREE.MeshLambertMaterial({map:dirtTexture,color:0xb98a72});
+// 警戒跑道：外野牆腳下的橘紅帶，與界外區面材連成一圈。
+const warningTrackMat=new THREE.MeshLambertMaterial({map:foulSurfaceTexture,color:0xbfae9f});
 for(let i=1;i<OUTFIELD_PROFILE.length;i++){
  const [ax,az]=OUTFIELD_PROFILE[i-1],[bx,bz]=OUTFIELD_PROFILE[i];
  const mx=(ax+bx)/2,mz=(az+bz)/2,ml=Math.hypot(mx,mz),inward=2.35/ml;
@@ -953,9 +980,9 @@ for(const sign of [-1,1]){
 
 // 外野牆：深綠色防撞墊（335／400 呎、高 3.5 m）、黃色牆頂與距離標示。
 const wallTexture=surfaceMap(256,128,c=>{
- c.fillStyle='#0f4536';c.fillRect(0,0,256,128);
+ c.fillStyle='#0a2e28';c.fillRect(0,0,256,128);
  for(let x=0;x<256;x+=64){
-  c.fillStyle=x%128?'#124f3d':'#0e4132';c.fillRect(x+2,2,60,124);
+  c.fillStyle=x%128?'#0d3830':'#08261f';c.fillRect(x+2,2,60,124);
   c.fillStyle='rgba(0,0,0,.42)';c.fillRect(x,0,3,128);
  }
  c.fillStyle='rgba(255,255,255,.10)';c.fillRect(0,8,256,3);
@@ -1033,7 +1060,7 @@ const standTiers=[
  {name:'L5',ranges:[[-180,-72],[72,180]],offset:36,startY:34.2,rows:16,rowDepth:.80,rowRise:.60,density:.26}
 ];
 const concreteColor=new THREE.Color(0x39434b),riserColor=new THREE.Color(0x252e35);
-const aisleColor=new THREE.Color(0x778087),fasciaColor=new THREE.Color(0x1d2b36),railColor=new THREE.Color(0xc3ced2);
+const aisleColor=new THREE.Color(0x2e3438),fasciaColor=new THREE.Color(0x8b9296),railColor=new THREE.Color(0x1c2228);
 function buildTierGeometry(tier){
  const vertices=[],colors=[];
  function quad(a,b,c,d,color){
@@ -1123,9 +1150,8 @@ for(const [tierIndex,tier] of standTiers.entries()){
     if(aislePhase<.55)continue;
     const y=valueAt(tier.startY,absMid)+row*tier.rowRise+.20;
     const [x,,z]=bowlPoint(mid,radius,y);
-    const batterEye=tier.name==='B1'&&absMid<13;
-    seatTransforms.push({x,y,z,deg:mid,seed:hash01(tierIndex*101+row,Math.round(mid*10)),batterEye});
-    if(!batterEye&&hash01(row*17+tierIndex,Math.round(mid*10),7)<tier.density*.72){
+    seatTransforms.push({x,y,z,deg:mid,seed:hash01(tierIndex*101+row,Math.round(mid*10))});
+    if(hash01(row*17+tierIndex,Math.round(mid*10),7)<tier.density*.72){
      audienceTransforms.push({x,y:y+.08,z,deg:mid,seed:hash01(row,Math.round(mid*10),tierIndex+3)});
     }
    }
@@ -1134,16 +1160,16 @@ for(const [tierIndex,tier] of standTiers.entries()){
 }
 const spectatorSeats=audienceTransforms;
 {
- const seats=new THREE.InstancedMesh(seatGeometry,new THREE.MeshLambertMaterial({color:0x868e93}),seatTransforms.length);
+ const seats=new THREE.InstancedMesh(seatGeometry,new THREE.MeshLambertMaterial({color:0xb4b8b8}),seatTransforms.length);
  const dummy=new THREE.Object3D();
- const colors=[new THREE.Color(0x24282c),new THREE.Color(0x6d7378),new THREE.Color(0xb7b8b0)];
- const eyeColor=new THREE.Color(0x0d1a17);
+ // 實拍座椅以淺灰／白色為主，黑色座椅散布交錯。
+ const colors=[new THREE.Color(0x24282c),new THREE.Color(0xa9adae),new THREE.Color(0xd8d8d2)];
  seatTransforms.forEach((seat,i)=>{
   dummy.position.set(seat.x,seat.y,seat.z);
   dummy.rotation.set(0,(180-seat.deg)*Math.PI/180,0);
   dummy.scale.set(1,1,1);dummy.updateMatrix();
   seats.setMatrixAt(i,dummy.matrix);
-  seats.setColorAt(i,seat.batterEye?eyeColor:colors[seat.seed<.38?0:seat.seed<.76?1:2]);
+  seats.setColorAt(i,colors[seat.seed<.18?0:seat.seed<.82?1:2]);
  });
  seats.instanceMatrix.needsUpdate=true;
  if(seats.instanceColor)seats.instanceColor.needsUpdate=true;
@@ -1210,12 +1236,12 @@ function ribbonBand(ranges,radiusOffsetAt,yAt,height,texture,textureLength=26){
  return mesh(geometry,new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide}));
 }
 const ledTexture=surfaceMap(1024,64,c=>{
- c.fillStyle='#071426';c.fillRect(0,0,1024,64);
+ c.fillStyle='#5d0d18';c.fillRect(0,0,1024,64);
  for(let i=0;i<2;i++){
   const x=i*512;
-  c.fillStyle=i?'#5d1d35':'#12365f';c.fillRect(x+4,5,504,54);
-  for(let j=0;j<3;j++){c.fillStyle=['#ffb04f','#e8f1ff','#7fa6d8'][j];c.fillRect(x+24+j*20,12,10,40)}
-  c.fillStyle='#eef5ff';c.font='bold 34px sans-serif';c.textAlign='center';
+  c.fillStyle=i?'#a31626':'#8f1424';c.fillRect(x+4,5,504,54);
+  for(let j=0;j<3;j++){c.fillStyle=['#ffd9a0','#ffffff','#ffb3ba'][j];c.fillRect(x+24+j*20,12,10,40)}
+  c.fillStyle='#ffffff';c.font='bold 34px sans-serif';c.textAlign='center';
   c.fillText(i?'臺 北 大 巨 蛋':'TAIPEI DOME',x+300,44);
  }
 },1,1);
@@ -1246,12 +1272,12 @@ for(const side of [-1,1]){
   const object=mesh(new THREE.BoxGeometry(w,h,d),mat(color),group);
   object.position.set(x,y,z);object.castShadow=true;object.receiveShadow=true;return object;
  };
- part(24,.14,5.2,0,.07,0,0x3d4548);                    // 地板
- part(24,3.1,.35,0,1.55,2.45,0x596267);               // 後牆
- part(.35,3.1,5.2,-12,1.55,0,0x646c70);
- part(.35,3.1,5.2,12,1.55,0,0x646c70);
- part(24.8,.24,5.2,0,3.02,.1,0x101922);               // 遮棚
- part(24.8,.48,.25,0,2.72,-2.45,0x14202a);            // 前緣 fascia
+ part(24,.14,5.2,0,.07,0,0x1e262c);                    // 地板
+ part(24,3.1,.35,0,1.55,2.45,0x2c343a);               // 後牆
+ part(.35,3.1,5.2,-12,1.55,0,0x343c42);
+ part(.35,3.1,5.2,12,1.55,0,0x343c42);
+ part(24.8,.24,5.2,0,3.02,.1,0x05090e);               // 遮棚
+ part(24.8,.48,.25,0,2.72,-2.45,0x0a1218);            // 前緣 fascia
  part(20,.18,1.05,0,.62,1.35,0x6b4a34);               // 板凳
  part(20,.75,.16,0,1.05,1.92,0x7a5a40);
  part(23,.10,.10,0,1.08,-2.35,0x222b30);              // 欄杆
@@ -1277,18 +1303,18 @@ for(const side of [-1,1]){
 // 本壘後與兩側防護網。
 const netTexture=surfaceMap(128,128,c=>{
  c.clearRect(0,0,128,128);
- c.strokeStyle='rgba(210,220,225,.55)';c.lineWidth=1;
+ c.strokeStyle='rgba(210,220,225,.34)';c.lineWidth=1;
  for(let i=0;i<=128;i+=8){
   c.beginPath();c.moveTo(i,0);c.lineTo(i,128);c.stroke();
   c.beginPath();c.moveTo(0,i);c.lineTo(128,i);c.stroke();
  }
 },72,20);
 netTexture.wrapS=netTexture.wrapT=THREE.RepeatWrapping;
-const netMaterial=new THREE.MeshBasicMaterial({map:netTexture,transparent:true,side:THREE.DoubleSide,depthWrite:false,opacity:.42});
+const netMaterial=new THREE.MeshBasicMaterial({map:netTexture,transparent:true,side:THREE.DoubleSide,depthWrite:false,opacity:.24});
 for(let x=-18;x<18;x+=6){
- const panel=mesh(new THREE.PlaneGeometry(6.15,11),netMaterial);
- const cx=x+3;
- panel.position.set(cx,5.5,17.9-cx*cx/110);
+ const cx=x+3,panelHeight=11-Math.abs(cx)*.20;
+ const panel=mesh(new THREE.PlaneGeometry(6.15,panelHeight),netMaterial);
+ panel.position.set(cx,panelHeight/2,17.9-cx*cx/110);
  panel.rotation.y=-cx/55;
 }
 for(const side of [-1,1]){
@@ -1302,23 +1328,19 @@ for(const side of [-1,1]){
  }
 }
 
-// 外野後方牆面、打者之眼、主螢幕（30.72 × 17.28 m）與左右輔助螢幕（約 11 × 6 m）。
+// 外野後方淺灰弧牆與主螢幕（30.72 × 17.28 m）；無獨立打者之眼，中外野座位直接在牆後。
 ribbonBand([[-52,52]],a=>24+Math.abs(a)*.08,12.8,13,surfaceMap(256,256,c=>{
- c.fillStyle='#333b43';c.fillRect(0,0,256,256);
- for(let x=0;x<256;x+=32){c.fillStyle=x%64?'#3b444c':'#2e363e';c.fillRect(x+2,2,28,252)}
- c.fillStyle='rgba(0,0,0,.30)';c.fillRect(0,238,256,18);
+ c.fillStyle='#a7adb0';c.fillRect(0,0,256,256);
+ for(let x=0;x<256;x+=32){c.fillStyle=x%64?'#b2b8ba':'#9aa1a4';c.fillRect(x+2,2,28,252)}
+ c.fillStyle='rgba(40,48,54,.35)';c.fillRect(0,238,256,18);
 },1,1),16);
-for(const [x,rotation] of [[-11.5,.20],[0,0],[11.5,-.20]]){
- const eye=mesh(new THREE.PlaneGeometry(12,9.6),mat(0x0c1d18));
- eye.position.set(x,8.1,-128.2+Math.abs(x)*.10);eye.rotation.y=rotation;
-}
 const boardCanvas=document.createElement('canvas');boardCanvas.width=1024;boardCanvas.height=576;
 const boardCtx=boardCanvas.getContext('2d'),boardTexture=new THREE.CanvasTexture(boardCanvas);
 const scoreboardFrame=mesh(new THREE.BoxGeometry(31.6,18.1,.7),mat(0x151d26));
-scoreboardFrame.position.set(0,27.2,-142.4);
+scoreboardFrame.position.set(0,29.2,-142.4);
 const scoreboard=mesh(new THREE.PlaneGeometry(30.72,17.28),
  new THREE.MeshBasicMaterial({map:boardTexture,side:THREE.DoubleSide}));
-scoreboard.position.set(0,27.2,-142.0);
+scoreboard.position.set(0,29.2,-142.0);
 for(const x of [-11,11]){
  const support=mesh(new THREE.BoxGeometry(1.1,14,.8),mat(0x2b343d));
  support.position.set(x,11,-142.5);
@@ -1326,12 +1348,12 @@ for(const x of [-11,11]){
 function sideScreen(side){
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=288;
  const c=canvas.getContext('2d');
- c.fillStyle='#0b1d31';c.fillRect(0,0,512,288);
- c.fillStyle='#16466e';c.fillRect(0,0,512,66);
- c.fillStyle='#cfeaff';c.font='bold 34px sans-serif';c.textAlign='center';
+ c.fillStyle='#4d0f1a';c.fillRect(0,0,512,288);
+ c.fillStyle='#8f1424';c.fillRect(0,0,512,66);
+ c.fillStyle='#ffffff';c.font='bold 34px sans-serif';c.textAlign='center';
  c.fillText('TAIPEI DOME',256,45);
  c.fillStyle='#f4f8fb';c.font='bold 72px sans-serif';c.fillText(side<0?'LEFT':'RIGHT',256,155);
- c.fillStyle='#f0a83c';c.fillRect(36,205,440,46);
+ c.fillStyle='#e8e4da';c.fillRect(36,205,440,46);
  c.fillStyle='#172635';c.font='bold 28px sans-serif';c.fillText('BASEBALL',256,238);
  const frame=mesh(new THREE.BoxGeometry(11.7,6.7,.55),mat(0x151d26));
  frame.position.set(side*52,20.5,-129);frame.rotation.y=-side*.43;
@@ -1345,13 +1367,13 @@ sideScreen(-1);sideScreen(1);
 // 不再用密密麻麻的白線蜘蛛網蓋住整個畫面。
 const ROOF={rx:118,rz:128,cz:-38,base:30,height:44.5};
 const roof=mesh(new THREE.SphereGeometry(1,64,24,0,Math.PI*2,0,Math.PI/2),
- new THREE.MeshLambertMaterial({color:0x39434e,side:THREE.BackSide}));
+ new THREE.MeshLambertMaterial({color:0x2f363d,side:THREE.BackSide}));
 roof.scale.set(ROOF.rx,ROOF.height,ROOF.rz);roof.position.set(0,ROOF.base,ROOF.cz);
 function domeHeight(x,zRelative){
  const q=1-(x/ROOF.rx)**2-(zRelative/ROOF.rz)**2;
  return ROOF.base+ROOF.height*Math.sqrt(Math.max(0,q));
 }
-const roofBeamMat=new THREE.MeshBasicMaterial({color:0x6d7a85,transparent:true,opacity:.48});
+const roofBeamMat=new THREE.MeshBasicMaterial({color:0xc7d0d6,transparent:true,opacity:.66});
 for(const z of [-118,-92,-66,-38,-8,24,52]){
  const reach=ROOF.rx*Math.sqrt(Math.max(0,1-(z/ROOF.rz)**2))*.985,points=[];
  for(let i=0;i<=36;i++){
@@ -1379,12 +1401,13 @@ for(const x of [-92,-64,-36,0,36,64,92]){
     return [x,domeHeight(x,z)-.55-drop,ROOF.cz+z];
    };
    braces.push(...point(a,k),...point(b,k));
-   if(i%2===0)braces.push(...point(a,k,1.5),...point(b,k));
+   braces.push(...point(a,k,1.5),...point(b,k));
+   braces.push(...point(b,k,1.5),...point(a,k));
   }
  }
  const geometry=new THREE.BufferGeometry();
  geometry.setAttribute('position',new THREE.Float32BufferAttribute(braces,3));
- scene.add(new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({color:0x5d6a74,transparent:true,opacity:.34})));
+ scene.add(new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({color:0xaeb9c1,transparent:true,opacity:.52})));
 }
 // 環場燈橋與中央喇叭簇。
 const floodTexture=surfaceMap(512,64,c=>{
@@ -1396,8 +1419,8 @@ const floodTexture=surfaceMap(512,64,c=>{
 const floodMat=new THREE.MeshBasicMaterial({map:floodTexture,side:THREE.DoubleSide,toneMapped:false});
 for(let i=0;i<24;i++){
  const a=(i+.5)*Math.PI/12;
- const bank=mesh(new THREE.PlaneGeometry(13,1.05),floodMat);
- bank.position.set(104*Math.sin(a),43+2.5*Math.cos(2*a),ROOF.cz+112*Math.cos(a));
+ const bank=mesh(new THREE.PlaneGeometry(15,1.3),floodMat);
+ bank.position.set(104*Math.sin(a),40.5+2.5*Math.cos(2*a),ROOF.cz+112*Math.cos(a));
  bank.lookAt(0,0,-28);
 }
 for(const [x,z] of [[0,-72],[-42,-58],[42,-58]]){
