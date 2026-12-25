@@ -500,7 +500,7 @@ const fieldCamera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.05,310)
 const fieldReplaySideCamera=new THREE.PerspectiveCamera(43,innerWidth/innerHeight,.05,220);
 const fieldReplayLowCamera=new THREE.PerspectiveCamera(39,innerWidth/innerHeight,.05,220);
 const challengeCamera=new THREE.PerspectiveCamera(43,innerWidth/innerHeight,.05,90);
-function positionBaseCamera(){baseCamera.fov=isPortraitPhone()?83:62;baseCamera.position.set(0,33,35);baseCamera.lookAt(0,0,-24);baseCamera.updateProjectionMatrix()}
+function positionBaseCamera(){baseCamera.fov=isPortraitPhone()?74:60;baseCamera.position.set(0,38,42);baseCamera.lookAt(0,0,-20);baseCamera.updateProjectionMatrix()}
 positionBaseCamera();
 // 打者位於畫面左側（X<0），因此 Slot 站位位於捕手與打者之間。
 // 使 camera.position.x == lookAt.x；視線沿著投球方向，不再無意間向右偏轉。
@@ -508,7 +508,7 @@ function positionUmpireCamera(){
  const mode=$('umpireView').value;
  const x=mode==='center'?0:-.34;
  // 直向手機向後移動鏡頭、加大垂直 FOV，避免打者被狹窄的水平視野裁掉。
- camera.fov=isPortraitPhone()?76:66;
+ camera.fov=isPortraitPhone()?72:64;
  const extraDistance=isPortraitPhone()?.57:0;
  camera.position.set(x,mode==='center'?1.34:1.28,(mode==='center'?2.57:2.43)+extraDistance);
  // 主審仍從捕手後方看投手，鏡頭微幅下俯讓17吋本壘板與打擊區實際入鏡。
@@ -594,7 +594,7 @@ function positionFirstBaseAirCoverage(play,progress=0){positionFoulLineCoverage(
 function positionThirdBaseAirCoverage(play,progress=0){positionFoulLineCoverage(-1,play,progress)}
 function positionFieldCamera(job,kind='base',preservePosition=false){
  const onBase=kind==='base'||kind==='double';
- fieldCamera.fov=isPortraitPhone()?(job==='first'?76:69):onBase?59:65;
+ fieldCamera.fov=isPortraitPhone()?(job==='first'?70:66):onBase?57:62;
  if(preservePosition){fieldCamera.updateProjectionMatrix();return}
  if(job==='first'){
   if(onBase)positionFirstBaseCoverage(0);
@@ -739,7 +739,7 @@ function createCanvasFallbackRenderer(){
   }
   for(const sign of [-1,1]){
    if(activeCamera===fieldCamera&&umpireRole!=='second'&&sign!==(umpireRole==='first'?1:-1))continue;
-   const homeLine={x:sign*.34,z:-.34},bag=BASE_POSITIONS[sign===1?0:2],pole={x:sign*POLE_AXIS,z:-POLE_AXIS};
+   const homeLine={x:sign*PLATE_HALF,z:-PLATE_HALF},bag=BASE_POSITIONS[sign===1?0:2],pole={x:sign*POLE_AXIS,z:-POLE_AXIS};
    // 壘線直接從本壘穿過一、三壘延伸到黃色標竿；即使前半段在攝影機後方仍顯示外野段。
    chalkSegment(homeLine,bag,Math.max(4,width*.0058));
    chalkSegment(bag,pole,Math.max(4,width*.0058));
@@ -860,7 +860,7 @@ const dirt=mat(0x7d5138);
 // 依座位實拍：界內是均勻淺中綠人工草皮（幾乎無割草條紋），
 // 界外區與警戒區是整圈橘紅色人工面材，包住綠色比賽區。
 const turfTexture=surfaceMap(256,256,c=>{
- c.fillStyle='#356f47';c.fillRect(0,0,256,256);
+ c.fillStyle='#3a6b4a';c.fillRect(0,0,256,256);
  let n=9182;const rand=()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296);
  for(let i=0;i<26000;i++){
   c.fillStyle=rand()<.5?'rgba(24,74,42,.11)':'rgba(140,196,150,.09)';
@@ -871,7 +871,7 @@ const turfTexture=surfaceMap(256,256,c=>{
 },42,45);
 turfTexture.anisotropy=8;
 const foulSurfaceTexture=surfaceMap(256,256,c=>{
- c.fillStyle='#98502f';c.fillRect(0,0,256,256);
+ c.fillStyle='#8f4e34';c.fillRect(0,0,256,256);
  let n=7331;const rand=()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296);
  for(let i=0;i<22000;i++){
   c.fillStyle=rand()<.5?'rgba(112,48,28,.20)':'rgba(214,132,92,.18)';
@@ -882,7 +882,7 @@ const foulSurfaceTexture=surfaceMap(256,256,c=>{
 foulSurfaceTexture.anisotropy=8;
 // 底層整片橘紅界外／警戒面材，綠色界內區再疊上去（警戒帶留橘紅）。
 const ground=mesh(new THREE.PlaneGeometry(330,350),
- new THREE.MeshLambertMaterial({map:foulSurfaceTexture,color:0xbfae9f}));
+ new THREE.MeshLambertMaterial({map:foulSurfaceTexture,color:0xa79a90}));
 ground.rotation.x=-Math.PI/2;ground.position.z=-38;ground.receiveShadow=true;
 const fairShape=new THREE.Shape();fairShape.moveTo(0,0);
 for(const [wx,wz] of [...OUTFIELD_PROFILE].reverse()){
@@ -909,9 +909,10 @@ const INFIELD_ARC=28.96;
   new THREE.MeshLambertMaterial({map:infieldTexture,color:0xd6dfd0,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2}));
  infieldSkin.rotation.x=-Math.PI/2;infieldSkin.position.y=.017;infieldSkin.receiveShadow=true;infieldSkin.frustumCulled=false;
  const wornTurf=new THREE.MeshBasicMaterial({color:0x1e4d30,transparent:true,opacity:.28,depthWrite:false});
- const pathPoints=[[0,0],...BASE_POSITIONS.map(b=>[b.x,b.z]),[0,0]];
+ // 磨損帶只留一→二、二→三壘間；本壘到一／三壘不畫，避免壓住界線與打擊區。
+ const pathPoints=BASE_POSITIONS.map(b=>[b.x,b.z]);
  for(let i=1;i<pathPoints.length;i++){
-  groundStripe(pathPoints[i-1][0],pathPoints[i-1][1],pathPoints[i][0],pathPoints[i][1],1.30,wornTurf,.019);
+  groundStripe(pathPoints[i-1][0],pathPoints[i-1][1],pathPoints[i][0],pathPoints[i][1],1.15,wornTurf,.019);
  }
  const arcChalk=new THREE.MeshBasicMaterial({color:0xe6e2d4,transparent:true,opacity:.95,side:THREE.DoubleSide});
  const arcVertices=[],arcIndices=[];
@@ -977,7 +978,7 @@ function groundStripe(x1,z1,x2,z2,width,material,height=.035){
  o.receiveShadow=true;return o;
 }
 // 警戒跑道：外野牆腳下的橘紅帶，與界外區面材連成一圈。
-const warningTrackMat=new THREE.MeshLambertMaterial({map:foulSurfaceTexture,color:0xbfae9f});
+const warningTrackMat=new THREE.MeshLambertMaterial({map:foulSurfaceTexture,color:0xa79a90});
 for(let i=1;i<OUTFIELD_PROFILE.length;i++){
  const [ax,az]=OUTFIELD_PROFILE[i-1],[bx,bz]=OUTFIELD_PROFILE[i];
  const mx=(ax+bx)/2,mz=(az+bz)/2,ml=Math.hypot(mx,mz),inward=2.35/ml;
@@ -989,9 +990,9 @@ for(const side of [-1,1]){
  base.position.set(side*BASE_AXIS,.065,-BASE_AXIS);base.rotation.y=Math.PI/4;base.castShadow=true;
  const baseTop=mesh(new THREE.BoxGeometry(.335,.028,.335),white);
  baseTop.position.set(side*BASE_AXIS,.118,-BASE_AXIS);baseTop.rotation.y=Math.PI/4;
- const foulLine=groundStripe(side*.34,-.34,side*POLE_AXIS,-POLE_AXIS,.105,white,.032);
+ const foulLine=groundStripe(side*PLATE_HALF,-PLATE_HALF,side*POLE_AXIS,-POLE_AXIS,.09,white,.036);
  foulLine.userData.foulSide=side;
- foulLine.userData.foulEndpoints=[[side*.34,-.34],[side*POLE_AXIS,-POLE_AXIS]];
+ foulLine.userData.foulEndpoints=[[side*PLATE_HALF,-PLATE_HALF],[side*POLE_AXIS,-POLE_AXIS]];
  foulLineMeshes.push(foulLine);
  // 教練區：距界線 15 呎、20×10 呎完整矩形；候打圈在休息區前方界外。
  const fieldPoint=(along,offset)=>[side*(along+offset)/Math.SQRT2,-(along-offset)/Math.SQRT2];
@@ -1004,6 +1005,11 @@ for(const side of [-1,1]){
  const onDeck=mesh(new THREE.TorusGeometry(.90,.025,6,40),
   new THREE.MeshBasicMaterial({color:0xe6e2d4,transparent:true,opacity:.9}));
  onDeck.rotation.x=Math.PI/2;onDeck.position.set(onDeckX,.030,onDeckZ);
+}
+{
+ const laneStart={x:(BASE_DISTANCE/2+.914)/Math.SQRT2,z:-(BASE_DISTANCE/2-.914)/Math.SQRT2};
+ const laneEnd={x:(BASE_DISTANCE+.914)/Math.SQRT2,z:-(BASE_DISTANCE-.914)/Math.SQRT2};
+ groundStripe(laneStart.x,laneStart.z,laneEnd.x,laneEnd.z,.07,white,.034);
 }
 const secondBase=mesh(new THREE.BoxGeometry(.381,.09,.381),white);
 secondBase.position.set(0,.065,-2*BASE_AXIS);secondBase.rotation.y=Math.PI/4;secondBase.castShadow=true;
@@ -1021,11 +1027,11 @@ const BOX_HALF_LENGTH=.9144,BOX_INNER=PLATE_HALF+.1524,BOX_OUTER=BOX_INNER+1.219
 const chalk=new THREE.MeshBasicMaterial({color:0xd8d2c2});
 for(const sign of [-1,1]){
  const inner=sign*BOX_INNER,outer=sign*BOX_OUTER;
- groundStripe(inner,-BOX_HALF_LENGTH,outer,-BOX_HALF_LENGTH,.05,chalk,.034);
- groundStripe(inner,BOX_HALF_LENGTH,outer,BOX_HALF_LENGTH,.05,chalk,.034);
- groundStripe(inner,-BOX_HALF_LENGTH,inner,BOX_HALF_LENGTH,.05,chalk,.034);
- groundStripe(outer,-BOX_HALF_LENGTH,outer,BOX_HALF_LENGTH,.05,chalk,.034);
- groundStripe(sign*.5461,PLATE_HALF+.07,sign*.5461,2.60,.05,chalk,.034);
+ groundStripe(inner,-BOX_HALF_LENGTH,outer,-BOX_HALF_LENGTH,.05,chalk,.030);
+ groundStripe(inner,BOX_HALF_LENGTH,outer,BOX_HALF_LENGTH,.05,chalk,.030);
+ groundStripe(inner,-BOX_HALF_LENGTH,inner,BOX_HALF_LENGTH,.05,chalk,.030);
+ groundStripe(outer,-BOX_HALF_LENGTH,outer,BOX_HALF_LENGTH,.05,chalk,.030);
+ groundStripe(sign*.5461,PLATE_HALF+.07,sign*.5461,2.60,.05,chalk,.030);
 }
 
 // 外野牆：深綠色防撞墊（335／400 呎、高 3.5 m）、黃色牆頂與距離標示。
@@ -1082,7 +1088,7 @@ for(const side of [-1,1]){
 // B1 環繞全場；L2 環繞內外野但左右界外角落留缺口；L3 只在內野兩側
 // 加左右中兩條薄帶；L4／L5 只在內野與本壘後方，不繞到外野。
 // 角度 0° 為中外野、±45° 為標竿、±90° 為一／三壘側、180° 為本壘後方。
-const BOWL_RADIUS_TABLE=[[45,107.1],[55,82],[65,52],[75,36],[85,27],[95,23],[110,21],[130,20],[150,19.5],[180,19]];
+const BOWL_RADIUS_TABLE=[[45,107.1],[55,78],[65,48],[75,38],[85,30],[95,25],[110,22.5],[130,21],[150,20],[180,19.5]];
 function bowlFrontRadius(absDegrees){
  if(absDegrees<=45)return wallRadiusAtAngle(absDegrees)+5;
  for(let i=1;i<BOWL_RADIUS_TABLE.length;i++){
@@ -1102,12 +1108,12 @@ const valueAt=(value,absDegrees)=>typeof value==='function'?value(absDegrees):va
 const standTiers=[
  {name:'B1',ranges:[[-180,180]],offset:0,startY:1.0,rows:24,rowDepth:.84,rowRise:.40,density:.34,
   rowsAt:a=>a<45?12:a<70?Math.round(12+(a-45)/25*12):24},
- {name:'L2',ranges:[[-43,43],[-180,-52],[52,180]],offset:a=>a<45?10:12,startY:a=>a<45?8.2:11.0,
+ {name:'L2',ranges:[[-43,43],[-180,-52],[52,180]],offset:a=>a<45?10:8,startY:a=>a<45?8.2:10.5,
   rows:16,rowDepth:.84,rowRise:.43,density:.30},
- {name:'L3',ranges:[[-148,-58],[58,148],[-38,-18],[18,38]],offset:a=>a<45?24:25,
-  startY:a=>a<45?18.2:19.4,rows:a=>a<45?3:5,rowDepth:.90,rowRise:.45,density:.24},
- {name:'L4',ranges:[[-180,-64],[64,180]],offset:28,startY:26.8,rows:11,rowDepth:.80,rowRise:.60,density:.28},
- {name:'L5',ranges:[[-180,-72],[72,180]],offset:36,startY:34.2,rows:16,rowDepth:.80,rowRise:.60,density:.26}
+ {name:'L3',ranges:[[-148,-58],[58,148],[-38,-18],[18,38]],offset:a=>a<45?24:17,
+  startY:a=>a<45?18.2:16.8,rows:a=>a<45?3:5,rowDepth:.90,rowRise:.45,density:.24},
+ {name:'L4',ranges:[[-180,-64],[64,180]],offset:21,startY:22.8,rows:11,rowDepth:.80,rowRise:.60,density:.28},
+ {name:'L5',ranges:[[-180,-72],[72,180]],offset:27,startY:29.4,rows:16,rowDepth:.80,rowRise:.60,density:.26}
 ];
 const concreteColor=new THREE.Color(0x39434b),riserColor=new THREE.Color(0x252e35);
 const aisleColor=new THREE.Color(0x2e3438),fasciaColor=new THREE.Color(0x8b9296),railColor=new THREE.Color(0x1c2228);
@@ -1296,8 +1302,8 @@ const ledTexture=surfaceMap(1024,64,c=>{
  }
 },1,1);
 ribbonBand([[-43,43]],9.82,7.35,1.05,ledTexture,30);
-ribbonBand([[-180,-52],[52,180]],11.82,10.15,1.15,ledTexture,30);
-ribbonBand([[-180,-64],[64,180]],27.82,25.55,1.0,ledTexture,34);
+ribbonBand([[-180,-52],[52,180]],7.82,9.65,1.15,ledTexture,30);
+ribbonBand([[-180,-64],[64,180]],20.82,21.55,1.0,ledTexture,34);
 const suiteTexture=surfaceMap(512,128,c=>{
  c.fillStyle='#141a22';c.fillRect(0,0,512,128);
  for(let i=0;i<8;i++){
@@ -1308,13 +1314,13 @@ const suiteTexture=surfaceMap(512,128,c=>{
  }
  c.fillStyle='#1fd39a';c.fillRect(478,10,26,10);
 },1,1);
-ribbonBand([[-148,-58],[58,148]],30.4,20.7,3.1,suiteTexture,18);
+ribbonBand([[-148,-58],[58,148]],22.2,18.6,3.1,suiteTexture,18);
 
 // 球員休息區：貼近界線、開口朝球場，含遮棚、板凳、欄杆、球棒架與替補球員。
 const dugouts=[];
 for(const side of [-1,1]){
  const group=new THREE.Group();
- const along=24,offset=15.2;
+ const along=24,offset=17.0;
  group.position.set(side*(along+offset)/Math.SQRT2,0,-(along-offset)/Math.SQRT2);
  group.rotation.y=side*Math.PI/4;scene.add(group);
  dugouts.push({side,group});
@@ -2503,6 +2509,8 @@ function firstCatchPose(p,time){
  const step=.07+.32*stretch,low=.035+.11*stretch;
  const arm=.40+.28*reach,drop=.32-.21*reach;
  const origin=new THREE.Vector3(.18,-low,-step).applyAxisAngle(firstUp,yaw).add(new THREE.Vector3(bag.x,0,bag.z));
+ // 一壘手錨定腳留在壘包界內側，把界外側半邊留給跑者踩，避免踩到腳。
+ origin.x-=.15;origin.z-=.15;
  const pocket=new THREE.Vector3(.235,1.308-drop,-arm);
  const ballAt=pocket.clone().applyAxisAngle(firstUp,yaw).add(origin);
  return {yaw,step,origin,pocket,ballAt,stretch,arm,drop,arrival};
@@ -2591,18 +2599,34 @@ function battedBallAt(play,t){
  }
  return new THREE.Vector3(play.endX*t,lerp(.85,.06+BALL_RADIUS,t)+8*Math.sin(Math.PI*t),play.endZ*t);
 }
+// 打者跑者走跑者通道：後半段偏到界線右邊（界外側），踩壘包界外側半邊，
+// 不跟一壘手留在界內側的腳搶同一個位置。
+function batterRunnerPoint(progress){
+ const along=BASE_DISTANCE*progress;
+ const lane=.62*easeSignal((progress-.30)/.55)-.34*easeSignal((progress-.88)/.12);
+ const point=fieldAlongOffsetPoint(1,along,lane);
+ const startBlend=easeSignal(progress/.08);
+ return {x:lerp(batterHomeX(),point.x,startBlend),z:lerp(0,point.z,startBlend)};
+}
 // 依本壘→一壘→二壘→三壘的正確繞壘路徑推進模擬跑者。
 function positionContactRunner(runner,index,progress){
- const checkpoints=[{x:batterHomeX(),z:0},...BASE_POSITIONS.slice(0,index+1)];
  const part=Math.min(index,Math.floor(progress*(index+1))),u=progress>=1?1:progress*(index+1)-part;
- const start=checkpoints[part],end=checkpoints[part+1];
+ if(part===0){
+  const point=batterRunnerPoint(u);
+  runTo(runner,point.x,point.z);
+  return;
+ }
+ const checkpoints=[batterRunnerPoint(1),...BASE_POSITIONS.slice(1,index+1)];
+ const start=checkpoints[part-1],end=checkpoints[part];
  runTo(runner,lerp(start.x,end.x,u),lerp(start.z,end.z,u));
 }
 // 內野滾地球要全速穿越一壘包，安全時才在壘後減速回壘；不可到壘瞬間定格。
 function positionBatterThroughFirst(runner,seconds,arrival){
  if(seconds<=arrival){positionContactRunner(runner,0,clamp(seconds/arrival,0,1));return}
- const u=clamp((seconds-arrival)/.50,0,1),ease=1-(1-u)*(1-u),base=BASE_POSITIONS[0];
- runTo(runner,base.x+2.75*ease,base.z-2.75*ease);
+ const u=clamp((seconds-arrival)/.50,0,1),ease=1-(1-u)*(1-u);
+ // 穿越一壘後繼續往界外側減速，不切回一壘手站的位置。
+ const point=fieldAlongOffsetPoint(1,BASE_DISTANCE+3.9*ease,.28+.38*ease);
+ runTo(runner,point.x,point.z);
 }
 // 打者一打出滾地球，原一壘跑者就從壘包起跑往二壘衝；不是等守備判完才瞬移。
 function positionForcedRunnerOnContact(runner,seconds,arrival,lead){
@@ -3019,16 +3043,16 @@ function poseCoachArms(seconds){
  }
 }
 const coachCamera=new THREE.PerspectiveCamera(46,innerWidth/innerHeight,.05,310);
-// along＝沿界線距本壘、offset＝垂直界線往界外；休息區中心 along24／offset15.2。
+// along＝沿界線距本壘、offset＝垂直界線往界外；休息區中心 along24／offset17.0。
 function fieldAlongOffsetPoint(side,along,offset){
  return {x:side*(along+offset)/Math.SQRT2,z:-(along-offset)/Math.SQRT2};
 }
 function animateFieldCoach(seconds){
  const side=pendingFieldDecision.challenger==='home'?1:-1;
  // 從休息區靠本壘端的出入口走出：板凳前→欄杆開口階梯→界外區停下畫框。
- const start=fieldAlongOffsetPoint(side,14.5,15.9);
- const exit=fieldAlongOffsetPoint(side,15.8,12.4);
- const stop=fieldAlongOffsetPoint(side,18.2,10.4);
+ const start=fieldAlongOffsetPoint(side,14.5,17.7);
+ const exit=fieldAlongOffsetPoint(side,15.8,14.2);
+ const stop=fieldAlongOffsetPoint(side,18.2,12.2);
  const walk=clamp(seconds/COACH_WALK_SECONDS,0,1);
  const ease=walk<.5?2*walk*walk:1-Math.pow(-2*walk+2,2)/2;
  const inv=1-ease;
@@ -3039,7 +3063,7 @@ function animateFieldCoach(seconds){
   runTo(reviewCoach,x,z);
  }else{
   reviewCoach.group.position.set(stop.x,0,stop.z);
-  const look=fieldAlongOffsetPoint(side,18.2,1.5);
+  const look=fieldAlongOffsetPoint(side,18.2,3.3);
   reviewCoach.group.rotation.set(0,Math.atan2(-(look.x-stop.x),-(look.z-stop.z)),0);
   reviewCoach.body.rotation.x=0;reviewCoach.body.rotation.y=0;
   reviewCoach.legs.forEach((leg,i)=>{
@@ -3049,7 +3073,7 @@ function animateFieldCoach(seconds){
   });
  }
  poseCoachArms(seconds);
- const camPoint=fieldAlongOffsetPoint(side,18.2,lerp(4.6,3.4,ease));
+ const camPoint=fieldAlongOffsetPoint(side,18.2,lerp(7.2,6.0,ease));
  coachCamera.position.set(camPoint.x,1.55,camPoint.z);
  coachCamera.lookAt(x,1.10,z);
  coachCamera.fov=isPortraitPhone()?58:46;
@@ -3641,7 +3665,7 @@ function renderSplitReview(){
   ['reviewGloveView',reviewGloveCamera,-2.4,1.48,2.14,1.04]
  ]){
   cam.position.set(base.x+x,y,base.z+z);if(cam===reviewGloveCamera)cam.lookAt(firstMan.glove.getWorldPosition(new THREE.Vector3()));
-  else cam.lookAt(base.x-.04,aimY,base.z-.03);
+  else cam.lookAt(base.x+.16,aimY,base.z+.16);
   cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();
   activeCamera=cam;renderer.render(scene,cam);
   const target=$(id),source=renderer.domElement;
