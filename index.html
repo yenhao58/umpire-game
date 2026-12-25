@@ -868,13 +868,13 @@ const white=new THREE.MeshBasicMaterial({color:0xf2f1e8});
 const yellow=new THREE.MeshBasicMaterial({color:0xffd624});
 const dirt=mat(0x7d5138);
 
-// 依座位實拍：界內是均勻淺中綠人工草皮（幾乎無割草條紋），
-// 界外區與警戒區是整圈橘紅色人工面材，包住綠色比賽區。
+// 依實拍：界內外都是均勻淺中綠人工草皮（幾乎無割草條紋），
+// 一三壘線到看台之間有大片綠色界外區，橘紅只有看台與外野牆邊一圈警戒帶。
 const turfTexture=surfaceMap(256,256,c=>{
- c.fillStyle='#3a6b4a';c.fillRect(0,0,256,256);
+ c.fillStyle='#4a7d3e';c.fillRect(0,0,256,256);
  let n=9182;const rand=()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296);
  for(let i=0;i<26000;i++){
-  c.fillStyle=rand()<.5?'rgba(24,74,42,.11)':'rgba(140,196,150,.09)';
+  c.fillStyle=rand()<.5?'rgba(38,92,40,.11)':'rgba(168,214,140,.09)';
   c.fillRect(rand()*256,rand()*256,1,1+rand()*3);
  }
  // 極淡的人工草皮拼縫，不做傳統深淺割草條。
@@ -891,9 +891,9 @@ const foulSurfaceTexture=surfaceMap(256,256,c=>{
  c.fillStyle='rgba(96,40,24,.22)';c.fillRect(0,0,2,256);c.fillRect(0,0,256,2);
 },70,74);
 foulSurfaceTexture.anisotropy=8;
-// 底層整片橘紅界外／警戒面材，綠色界內區再疊上去（警戒帶留橘紅）。
+// 底層整片綠色草皮（含界外區），界內再疊略亮一層；橘紅警戒帶另外沿看台前緣鋪一圈。
 const ground=mesh(new THREE.PlaneGeometry(330,350),
- new THREE.MeshLambertMaterial({map:foulSurfaceTexture,color:0xa79a90}));
+ new THREE.MeshLambertMaterial({map:turfTexture,color:0xb9c8ae}));
 ground.rotation.x=-Math.PI/2;ground.position.z=-38;ground.receiveShadow=true;
 const HOME_DIRT_R=3.78;
 const fairShape=new THREE.Shape();
@@ -910,7 +910,7 @@ const fairShape=new THREE.Shape();
 }
 const fairTexture=turfTexture.clone();fairTexture.repeat.set(.18,.18);fairTexture.needsUpdate=true;
 const fairTerritory=mesh(new THREE.ShapeGeometry(fairShape),
- new THREE.MeshLambertMaterial({map:fairTexture,color:0xb4c2b4,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1}));
+ new THREE.MeshLambertMaterial({map:fairTexture,color:0xc9d6ba,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1}));
 fairTerritory.rotation.x=-Math.PI/2;fairTerritory.position.y=.012;fairTerritory.receiveShadow=true;fairTerritory.frustumCulled=false;
 // 內野扇形：95 呎（28.96 m）草皮弧內略亮，壘間只有淡淡磨損帶，
 // 人工草皮沒有紅土壘線；白色弧線貼地畫，不做浮起的管子。
@@ -926,7 +926,7 @@ const INFIELD_ARC=28.96;
  }
  const infieldTexture=turfTexture.clone();infieldTexture.repeat.set(.20,.20);infieldTexture.needsUpdate=true;
  const infieldSkin=mesh(new THREE.ShapeGeometry(infieldShape),
-  new THREE.MeshLambertMaterial({map:infieldTexture,color:0xd6dfd0,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2}));
+  new THREE.MeshLambertMaterial({map:infieldTexture,color:0xe6ecd8,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2}));
  infieldSkin.rotation.x=-Math.PI/2;infieldSkin.position.y=.017;infieldSkin.receiveShadow=true;infieldSkin.frustumCulled=false;
  const wornTurf=new THREE.MeshBasicMaterial({color:0x1e4d30,transparent:true,opacity:.28,depthWrite:false});
  // 磨損帶只留一→二、二→三壘間；本壘到一／三壘不畫，避免壓住界線與打擊區。
@@ -949,7 +949,7 @@ const INFIELD_ARC=28.96;
 }
 
 const dirtTexture=surfaceMap(256,256,c=>{
- c.fillStyle='#96502f';c.fillRect(0,0,256,256);
+ c.fillStyle='#a8683e';c.fillRect(0,0,256,256);
  let n=4411;const rand=()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296);
  for(let i=0;i<15000;i++){
   c.fillStyle=['rgba(66,39,29,.28)','rgba(166,112,79,.25)','rgba(109,69,48,.30)','rgba(190,143,105,.20)'][i%4];
@@ -960,7 +960,7 @@ const dirtTexture=surfaceMap(256,256,c=>{
   c.beginPath();const x=rand()*256,y=rand()*256;c.moveTo(x,y);c.lineTo(x+8+rand()*28,y+(rand()-.5)*7);c.stroke();
  }
 },3,3);
-const dirtMat=new THREE.MeshLambertMaterial({map:dirtTexture,color:0xb99a86});
+const dirtMat=new THREE.MeshLambertMaterial({map:dirtTexture,color:0xdec3aa});
 const dirtEdgeMat=new THREE.MeshLambertMaterial({map:dirtTexture,color:0xcbb3a2,transparent:true,opacity:.45,depthWrite:false});
 const dirtWornMat=new THREE.MeshLambertMaterial({map:dirtTexture,color:0x9a6a52});
 function dirtPatch(rx,rz,x,z,rotation=0,y=.022,material=dirtMat){
@@ -970,11 +970,8 @@ function dirtPatch(rx,rz,x,z,rotation=0,y=.022,material=dirtMat){
  patch.receiveShadow=true;return patch;
 }
 // 本壘紅土圓（柔邊）＋左右打擊區與捕手區磨損。
-dirtPatch(3.92,3.62,0,.20,0,.019,dirtEdgeMat);
-dirtPatch(3.68,3.38,0,.20,0,.021);
-dirtPatch(.58,.98,-.62,0,0,.024,dirtWornMat);
-dirtPatch(.58,.98,.62,0,0,.024,dirtWornMat);
-dirtPatch(.72,.85,0,1.08,0,.024,dirtWornMat);
+dirtPatch(4.65,4.15,0,.25,0,.019,dirtEdgeMat);
+dirtPatch(4.38,3.88,0,.25,0,.021);
 // 投手丘：18 呎紅土圓、10 吋高、緩坡加橢圓平台，不是圓錐。
 dirtPatch(3.02,3.02,0,MOUND_Z,0,.019,dirtEdgeMat);
 dirtPatch(2.80,2.80,0,MOUND_Z,0,.020);
@@ -1011,13 +1008,12 @@ for(const side of [-1,1]){
  base.position.set(bag.x,.065,bag.z);base.rotation.y=Math.PI/4;base.castShadow=true;
  const baseTop=mesh(new THREE.BoxGeometry(.335,.028,.335),white);
  baseTop.position.set(bag.x,.118,bag.z);baseTop.rotation.y=Math.PI/4;
- // 界線交於本壘板尖、沿板後緣斜邊延伸；打擊區內不畫粉筆，
- // 出打擊區前緣後接續，貼著壘包界外側邊直達標竿。
- const foulStub=groundStripe(0,PLATE_HALF,side*(PLATE_HALF+.1524),-.1524,.09,white,.036);
- const foulLine=groundStripe(side*(PLATE_HALF+.9144),-.9144,side*POLE_AXIS,PLATE_HALF-POLE_AXIS,.09,white,.036);
+ // 界線交於本壘板尖、沿板後緣斜邊延伸，連續一條穿過打擊區前緣、
+ // 貼著壘包界外側邊直達標竿，中間不斷開不錯位。
+ const foulLine=groundStripe(0,PLATE_HALF,side*POLE_AXIS,PLATE_HALF-POLE_AXIS,.10,white,.034);
  foulLine.userData.foulSide=side;
  foulLine.userData.foulEndpoints=[[0,PLATE_HALF],[side*POLE_AXIS,PLATE_HALF-POLE_AXIS]];
- foulLineMeshes.push(foulStub,foulLine);
+ foulLineMeshes.push(foulLine);
  // 教練區：距界線 15 呎、20×10 呎完整矩形；候打圈在休息區前方界外。
  const fieldPoint=(along,offset)=>[side*(along+offset)/Math.SQRT2,PLATE_HALF-(along-offset)/Math.SQRT2];
  const coachCorners=[[24.38,4.57],[30.48,4.57],[30.48,7.62],[24.38,7.62]].map(([a,o])=>fieldPoint(a,o));
@@ -1048,16 +1044,16 @@ plateRim.rotation.x=-Math.PI/2;plateRim.scale.set(1.08,1.08,1);plateRim.position
 const plate=mesh(new THREE.ShapeGeometry(plateShape),new THREE.MeshLambertMaterial({color:0xe3ded0,side:THREE.DoubleSide}));
 plate.rotation.x=-Math.PI/2;plate.position.y=.044;
 const BOX_HALF_LENGTH=.9144,BOX_INNER=PLATE_HALF+.1524,BOX_OUTER=BOX_INNER+1.2192;
-const chalk=new THREE.MeshBasicMaterial({color:0xd8d2c2});
+const chalk=new THREE.MeshBasicMaterial({color:0xf4f1e6});
 for(const sign of [-1,1]){
  const inner=sign*BOX_INNER,outer=sign*BOX_OUTER;
- groundStripe(inner,-BOX_HALF_LENGTH,outer,-BOX_HALF_LENGTH,.05,chalk,.030);
- groundStripe(inner,BOX_HALF_LENGTH,outer,BOX_HALF_LENGTH,.05,chalk,.030);
- groundStripe(inner,-BOX_HALF_LENGTH,inner,BOX_HALF_LENGTH,.05,chalk,.030);
- groundStripe(outer,-BOX_HALF_LENGTH,outer,BOX_HALF_LENGTH,.05,chalk,.030);
- groundStripe(sign*.5461,PLATE_HALF+.07,sign*.5461,PLATE_HALF+2.4384,.05,chalk,.030);
+ groundStripe(inner,-BOX_HALF_LENGTH,outer,-BOX_HALF_LENGTH,.065,chalk,.038);
+ groundStripe(inner,BOX_HALF_LENGTH,outer,BOX_HALF_LENGTH,.065,chalk,.038);
+ groundStripe(inner,-BOX_HALF_LENGTH,inner,BOX_HALF_LENGTH,.065,chalk,.038);
+ groundStripe(outer,-BOX_HALF_LENGTH,outer,BOX_HALF_LENGTH,.065,chalk,.038);
+ groundStripe(sign*.5461,BOX_HALF_LENGTH,sign*.5461,PLATE_HALF+2.4384,.065,chalk,.038);
 }
-groundStripe(-.5461,PLATE_HALF+2.4384,.5461,PLATE_HALF+2.4384,.05,chalk,.030);
+groundStripe(-.5461,PLATE_HALF+2.4384,.5461,PLATE_HALF+2.4384,.065,chalk,.038);
 
 // 外野牆：深綠色防撞墊（335／400 呎、高 3.5 m）、黃色牆頂與距離標示。
 const wallTexture=surfaceMap(256,128,c=>{
@@ -1113,7 +1109,7 @@ for(const side of [-1,1]){
 // B1 環繞全場；L2 環繞內外野但左右界外角落留缺口；L3 只在內野兩側
 // 加左右中兩條薄帶；L4／L5 只在內野與本壘後方，不繞到外野。
 // 角度 0° 為中外野、±45° 為標竿、±90° 為一／三壘側、180° 為本壘後方。
-const BOWL_RADIUS_TABLE=[[45,107.1],[55,78],[65,48],[75,38],[85,30],[95,25],[110,22.5],[130,21],[150,20],[180,19.5]];
+const BOWL_RADIUS_TABLE=[[45,107.1],[55,82],[65,54],[75,44],[85,35],[95,30],[110,27],[130,24.5],[150,22],[180,20.5]];
 function bowlFrontRadius(absDegrees){
  if(absDegrees<=45)return wallRadiusAtAngle(absDegrees)+5;
  for(let i=1;i<BOWL_RADIUS_TABLE.length;i++){
@@ -1186,6 +1182,26 @@ function buildTierGeometry(tier){
  object.receiveShadow=true;return object;
 }
 for(const tier of standTiers)buildTierGeometry(tier);
+{
+ const bandVerts=[],bandIdx=[];
+ const bandPt=(deg,r)=>{const a=deg*Math.PI/180;return [r*Math.sin(a),.014,-r*Math.cos(a)]};
+ let vi=0;
+ for(const sign of [-1,1]){
+  const start=vi;
+  for(let d=43;d<=180;d+=2.5){
+   const deg=sign*d,front=bowlFrontRadius(d);
+   const width=5.5+2.5*Math.max(0,Math.min(1,(d-125)/55));
+   bandVerts.push(...bandPt(deg,front-width),...bandPt(deg,front+1.5));
+   if(d>43){const v=vi-2;bandIdx.push(v,v+1,v+2,v+1,v+3,v+2)}
+   vi+=2;
+  }
+ }
+ const bandGeo=new THREE.BufferGeometry();
+ bandGeo.setAttribute('position',new THREE.Float32BufferAttribute(bandVerts,3));
+ bandGeo.setIndex(bandIdx);bandGeo.computeVertexNormals();
+ const bandMesh=mesh(bandGeo,new THREE.MeshLambertMaterial({map:foulSurfaceTexture,color:0xb59a8c,side:THREE.DoubleSide}));
+ bandMesh.receiveShadow=true;bandMesh.frustumCulled=false;
+}
 
 // 座椅：椅面＋椅背合併成一個 InstancedMesh，黑／灰／白不規則交錯。
 function mergedBoxGeometry(parts){
@@ -1345,7 +1361,7 @@ ribbonBand([[-148,-58],[58,148]],22.2,18.6,3.1,suiteTexture,18);
 const dugouts=[];
 for(const side of [-1,1]){
  const group=new THREE.Group();
- const along=24,offset=17.0;
+ const along=24,offset=19.0;
  group.position.set(side*(along+offset)/Math.SQRT2,0,-(along-offset)/Math.SQRT2);
  group.rotation.y=side*Math.PI/4;scene.add(group);
  dugouts.push({side,group});
