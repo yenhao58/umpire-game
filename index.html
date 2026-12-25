@@ -1894,8 +1894,9 @@ function animateCapTap(actor,t){
   if(on)tap.hand.position.y=tap.handY+.035*Math.cos(t*16);
  }
 }
+let catcherSolidOverride=false;
 function setCatcherTransparency(){
- const ghost=umpireRole==='plate'&&$('catcherMode').value==='ghost';
+ const ghost=!catcherSolidOverride&&umpireRole==='plate'&&$('catcherMode').value==='ghost';
  function visit(node){if(node.userData?.shadow){node.visible=!ghost;return}if(node.userData?.face){node.visible=!ghost;return}if(node.material){const all=Array.isArray(node.material)?node.material:[node.material];for(const m of all){m.transparent=ghost;m.opacity=ghost?0.045:1;m.depthWrite=!ghost;m.needsUpdate=true}}
   for(const child of node.children||[])visit(child)}
  visit(catcher.group);
@@ -3284,7 +3285,7 @@ const baseballCanvas=document.createElement('canvas');baseballCanvas.width=256;b
  const c=baseballCanvas.getContext('2d');
  c.fillStyle='#f7f3e8';c.fillRect(0,0,256,128);
  for(let i=0;i<900;i++){c.fillStyle=i%2?'rgba(190,180,160,.16)':'rgba(255,255,255,.20)';c.fillRect((i*73)%256,(i*41)%128,2,1)}
- c.strokeStyle='#b7372f';c.lineWidth=2;
+ c.strokeStyle='#c1121f';c.lineWidth=3;
  for(const phase of [0,Math.PI]){
   c.beginPath();
   for(let x=0;x<=256;x+=4){
@@ -3292,7 +3293,7 @@ const baseballCanvas=document.createElement('canvas');baseballCanvas.width=256;b
    x?c.lineTo(x,y):c.moveTo(x,y);
   }
   c.stroke();
-  c.lineWidth=1.4;
+  c.lineWidth=2.2;
   for(let x=4;x<256;x+=8){
    const y=64+34*Math.sin(x/256*Math.PI*2+phase),slope=34*Math.cos(x/256*Math.PI*2+phase)*Math.PI*2/256;
    c.beginPath();c.moveTo(x-3,y-3*slope-3);c.lineTo(x+3,y+3*slope+3);c.stroke();
@@ -3301,7 +3302,7 @@ const baseballCanvas=document.createElement('canvas');baseballCanvas.width=256;b
  }
 }
 const baseballTexture=new THREE.CanvasTexture(baseballCanvas);baseballTexture.encoding=THREE.sRGBEncoding;
-const ball=mesh(new THREE.SphereGeometry(BALL_RADIUS,24,18),new THREE.MeshPhongMaterial({map:baseballTexture,shininess:34,specular:0x888888,emissive:0x9a927e,emissiveIntensity:.85}));ball.visible=false;ball.castShadow=true;
+const ball=mesh(new THREE.SphereGeometry(BALL_RADIUS,24,18),new THREE.MeshPhongMaterial({map:baseballTexture,shininess:34,specular:0x888888,emissive:0x8a8272,emissiveIntensity:.32}));ball.visible=false;ball.castShadow=true;
 let lastBallPosition=ball.position.clone();
 const ballShadow=mesh(new THREE.CircleGeometry(.17,20),
  new THREE.MeshBasicMaterial({color:0x07130d,transparent:true,opacity:.34,depthWrite:false}));
@@ -3464,7 +3465,7 @@ function shouldHit(role,inZone,roll=Math.random()){
  const first=balls===0&&strikes===0;
  return roll < (first ? (inZone ? .14 : .04) : (inZone ? .32 : .10));
 }
-function startPitch(){if(state!=='idle'||!roleReady)return;applyBatterHand(desiredBatterHand());preparePitchDefense();
+function startPitch(){if(state!=='idle'||!roleReady)return;touchGlow.visible=false;absArrow.visible=false;applyBatterHand(desiredBatterHand());preparePitchDefense();
  // 每次投球前確保正式打者在打擊區，避免重播或換棒動畫留下隱藏狀態。
  incomingBatter.group.visible=false;batter.group.visible=true;batter.group.position.set(batterHomeX(),0,0);const difficulty=$('difficulty').value,c=config[difficulty];$('level').textContent=c.name;
  const target=makeTarget(c),contact=shouldHit(umpireRole,isStrike(target.x,target.y));
@@ -3509,6 +3510,7 @@ function makeCall(value){
  if(!pitch.challenger){finishUnchallenged();return}
  state='challenge';elapsed=0;
  pitch.challengeActor=pitch.challenger==='batter'?'batter':Math.random()<.78?'catcher':'pitcher';
+ if(pitch.challengeActor==='catcher'){catcherSolidOverride=true;setCatcherTransparency()}
  positionChallengeCamera(pitch.challengeActor);activeCamera=challengeCamera;animateCapTap(pitch.challengeActor,0);
  $('replayTitle').classList.remove('hidden');
  $('reviewBrand').textContent='ABS · CHALLENGE';
@@ -3524,7 +3526,7 @@ function startReplay(){
  runnerPool.forEach(r=>r.group.visible=false);incomingBatter.group.visible=false;
  if(typeof plateUmpire!=='undefined')plateUmpire.group.visible=false;
  if(typeof baseUmpires!=='undefined')baseUmpires.forEach(u=>u.group.visible=false);setBatterSwing(0);zone.scale.z=.04;edges.scale.z=.04;
- zone.visible=true;edges.visible=true;zone.material.color.setHex(0xf3c6dc);zone.material.opacity=.38;
+ zone.visible=true;edges.visible=true;zone.material.color.setHex(0xf6c9dc);zone.material.opacity=.46;
  edges.material.color.setHex(0xffffff);edges.material.opacity=.95;
  traceMat.opacity=.92;
  ball.visible=true;ball.scale.set(1,1,1);marker.visible=false;absArrow.visible=false;touchGlow.visible=false;animateCapTap(null,0);positionAbsReplayCamera(0);
@@ -3542,6 +3544,7 @@ const absArrow=new THREE.Group();absArrow.visible=false;scene.add(absArrow);
 }
 function showAbsArrow(){
  if(!pitch)return;
+ if(closestDistance(pitch.x,pitch.y)<=BALL_RADIUS){absArrow.visible=false;return}
  const cx=clamp(pitch.x,ZONE.xMin,ZONE.xMax),cy=clamp(pitch.y,ZONE.yMin,ZONE.yMax);
  let ex=cx,ey=cy;
  if(cx===pitch.x&&cy===pitch.y){
@@ -3565,9 +3568,9 @@ function showAbsArrow(){
 const touchGlow=(()=>{
  const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
  const c=canvas.getContext('2d'),g=c.createRadialGradient(64,64,8,64,64,64);
- g.addColorStop(0,'rgba(255,45,70,.90)');g.addColorStop(.38,'rgba(255,45,70,.48)');g.addColorStop(.72,'rgba(255,45,70,.16)');g.addColorStop(1,'rgba(255,45,70,0)');
+ g.addColorStop(0,'rgba(255,40,65,.95)');g.addColorStop(.35,'rgba(255,40,65,.55)');g.addColorStop(.70,'rgba(255,40,65,.14)');g.addColorStop(1,'rgba(255,45,70,0)');
  c.fillStyle=g;c.fillRect(0,0,128,128);
- const glow=new THREE.Mesh(new THREE.PlaneGeometry(.30,.30),
+ const glow=new THREE.Mesh(new THREE.PlaneGeometry(.17,.17),
   new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvas),transparent:true,depthWrite:false,side:THREE.DoubleSide}));
  glow.visible=false;glow.renderOrder=4;scene.add(glow);return glow;
 })();
@@ -3577,7 +3580,10 @@ function updateTouchGlow(){
  const insideEdge=Math.min(pitch.x-ZONE.xMin,ZONE.xMax-pitch.x,pitch.y-ZONE.yMin,ZONE.yMax-pitch.y);
  const touching=(outside>0&&outside<=BALL_RADIUS)||(outside===0&&insideEdge<BALL_RADIUS);
  touchGlow.visible=touching;
- if(touching)touchGlow.position.set(pitch.x,pitch.y,.03);
+ if(touching){
+  const cx=clamp(pitch.x,ZONE.xMin,ZONE.xMax),cy=clamp(pitch.y,ZONE.yMin,ZONE.yMax);
+  touchGlow.position.set(cx,cy,.03);
+ }
 }
 function beginZoom(){
  state='zoom';elapsed=0;activeCamera=absViewCamera;document.body.classList.add('abs-zoom');
@@ -3684,6 +3690,7 @@ function showReport(){
  $('report').classList.remove('hidden');$('continue').disabled=false;$('continue').textContent='重新開始';$('modal').classList.remove('hidden');
 }
 function next(){
+ touchGlow.visible=false;absArrow.visible=false;catcherSolidOverride=false;setCatcherTransparency();
  if(state!=='result'&&state!=='final')return;
  if(scoringModalPending||batterChange)return; // 打者交接及得分繞壘尚未完成，不能跳過演出。
  stopDetectiveTheme();
