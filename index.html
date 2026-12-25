@@ -886,29 +886,38 @@ foulSurfaceTexture.anisotropy=8;
 const ground=mesh(new THREE.PlaneGeometry(330,350),
  new THREE.MeshLambertMaterial({map:foulSurfaceTexture,color:0xa79a90}));
 ground.rotation.x=-Math.PI/2;ground.position.z=-38;ground.receiveShadow=true;
-const fairShape=new THREE.Shape();fairShape.moveTo(0,-PLATE_HALF);
-for(const [wx,wz] of [...OUTFIELD_PROFILE].reverse()){
- const r=Math.hypot(wx,wz-PLATE_HALF),inner=(r-4.7)/r;
- fairShape.lineTo(wx*inner,-(PLATE_HALF+(wz-PLATE_HALF)*inner));
+const HOME_DIRT_R=3.78;
+const fairShape=new THREE.Shape();
+{
+ const innerPts=OUTFIELD_PROFILE.map(([wx,wz])=>{
+  const r=Math.hypot(wx,wz-PLATE_HALF),inner=(r-4.7)/r;
+  return [wx*inner,PLATE_HALF+(wz-PLATE_HALF)*inner];
+ });
+ const arcPt=(deg,r)=>[Math.sin(deg*Math.PI/180)*r,PLATE_HALF-Math.cos(deg*Math.PI/180)*r];
+ let [sx,sz]=arcPt(45,HOME_DIRT_R);fairShape.moveTo(sx,-sz);
+ for(const [wx,wz] of [...innerPts].reverse())fairShape.lineTo(wx,-wz);
+ for(let i=0;i<=16;i++){const [ax,az]=arcPt(-45+i*90/16,HOME_DIRT_R);fairShape.lineTo(ax,-az)}
+ fairShape.closePath();
 }
-fairShape.closePath();
 const fairTexture=turfTexture.clone();fairTexture.repeat.set(.18,.18);fairTexture.needsUpdate=true;
 const fairTerritory=mesh(new THREE.ShapeGeometry(fairShape),
- new THREE.MeshLambertMaterial({map:fairTexture,color:0xb4c2b4,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1}));
+ new THREE.MeshLambertMaterial({map:fairTexture,color:0xb4c2b4,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1}));
 fairTerritory.rotation.x=-Math.PI/2;fairTerritory.position.y=.012;fairTerritory.receiveShadow=true;fairTerritory.frustumCulled=false;
 // 內野扇形：95 呎（28.96 m）草皮弧內略亮，壘間只有淡淡磨損帶，
 // 人工草皮沒有紅土壘線；白色弧線貼地畫，不做浮起的管子。
 const INFIELD_ARC=28.96;
 {
- const infieldShape=new THREE.Shape();infieldShape.moveTo(0,-PLATE_HALF);
- for(let i=0;i<=56;i++){
-  const a=Math.PI/4+i*Math.PI/2/56;
-  infieldShape.lineTo(Math.cos(a)*INFIELD_ARC,Math.sin(a)*INFIELD_ARC-PLATE_HALF);
+ const infieldShape=new THREE.Shape();
+ const sectorPt=(deg,r)=>[Math.sin(deg*Math.PI/180)*r,PLATE_HALF-Math.cos(deg*Math.PI/180)*r];
+ {
+  let [sx,sz]=sectorPt(45,HOME_DIRT_R);infieldShape.moveTo(sx,-sz);
+  for(let i=0;i<=56;i++){const [ax,az]=sectorPt(45-i*90/56,INFIELD_ARC);infieldShape.lineTo(ax,-az)}
+  for(let i=0;i<=16;i++){const [ax,az]=sectorPt(-45+i*90/16,HOME_DIRT_R);infieldShape.lineTo(ax,-az)}
+  infieldShape.closePath();
  }
- infieldShape.closePath();
  const infieldTexture=turfTexture.clone();infieldTexture.repeat.set(.20,.20);infieldTexture.needsUpdate=true;
  const infieldSkin=mesh(new THREE.ShapeGeometry(infieldShape),
-  new THREE.MeshLambertMaterial({map:infieldTexture,color:0xd6dfd0,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:2}));
+  new THREE.MeshLambertMaterial({map:infieldTexture,color:0xd6dfd0,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2}));
  infieldSkin.rotation.x=-Math.PI/2;infieldSkin.position.y=.017;infieldSkin.receiveShadow=true;infieldSkin.frustumCulled=false;
  const wornTurf=new THREE.MeshBasicMaterial({color:0x1e4d30,transparent:true,opacity:.28,depthWrite:false});
  // 磨損帶只留一→二、二→三壘間；本壘到一／三壘不畫，避免壓住界線與打擊區。
@@ -952,8 +961,8 @@ function dirtPatch(rx,rz,x,z,rotation=0,y=.022,material=dirtMat){
  patch.receiveShadow=true;return patch;
 }
 // 本壘紅土圓（柔邊）＋左右打擊區與捕手區磨損。
-dirtPatch(3.65,3.35,0,.18,0,.019,dirtEdgeMat);
-dirtPatch(3.38,3.08,0,.18,0,.021);
+dirtPatch(3.92,3.62,0,.20,0,.019,dirtEdgeMat);
+dirtPatch(3.68,3.38,0,.20,0,.021);
 dirtPatch(.58,.98,-.62,0,0,.024,dirtWornMat);
 dirtPatch(.58,.98,.62,0,0,.024,dirtWornMat);
 dirtPatch(.72,.85,0,1.08,0,.024,dirtWornMat);
