@@ -2473,7 +2473,7 @@ function createFieldPlay(job){
  // 一壘有跑者、未滿兩出局：軟弱二壘方向滾地球有機會形成4-6-3雙殺。
  if(bases[0]&&outs<2&&['plate','first'].includes(job)&&Math.random()<.43){
   const secondThrowArrival=rnd(1.54,1.91),runnerSecondArrival=rnd(1.71,2.05);
-  const firstThrowArrival=rnd(2.44,2.89),batterFirstArrival=rnd(2.58,3.09);
+  const firstThrowArrival=rnd(2.52,2.86),batterFirstArrival=firstThrowArrival+rnd(-.32,.32);
   const secondOut=secondThrowArrival<runnerSecondArrival,firstOut=firstThrowArrival<batterFirstArrival;
   // 二壘審玩法暫停：雙殺動作仍完整演出，但玩家只會在一壘判讀最終轉傳。
   const dpJudge='first';
@@ -2495,7 +2495,7 @@ function createFieldPlay(job){
  const play={umpireRole:judge,kind,baseIndex,side,duration:2.9,fieldingTime:1.05,runnerArrival:rnd(1.90,2.42),throwArrival:0,hitBases:1,
   runStrategy:Math.random()};
  if(kind==='base'){
-  play.throwArrival=play.runnerArrival+rnd(-.39,.39);
+  play.throwArrival=play.runnerArrival+rnd(judge==='first'?-.31:-.39,judge==='first'?.31:.39);
   play.truth=play.runnerArrival<play.throwArrival?'SAFE':'OUT';
   play.endX=baseIndex===1?rnd(-9,9):side*rnd(7,12);play.endZ=baseIndex===1?rnd(-32,-37):rnd(-18,-24);
   play.fielderIndex=baseIndex===0?1:baseIndex===1?2:2;
@@ -2510,7 +2510,7 @@ function createFieldPlay(job){
    play.truth=play.runnerArrival<=play.tagArrival?'SAFE':'OUT';
   } // 沒有一壘跑者時，二壘跑者往三壘不是被迫進壘。
  }else if(kind==='line'){
-  const distance=rnd(47,POLE_AXIS-3),margin=Math.random()<.4?rnd(-.42,.65):rnd(-4.2,4.2);
+  const distance=rnd(47,POLE_AXIS-3),tight=judge==='first',margin=Math.random()<(tight?.52:.4)?rnd(tight?-.34:-.42,tight?.52:.65):rnd(tight?-3.2:-4.2,tight?3.2:4.2);
   play.endX=side*(distance+margin);play.endZ=PLATE_HALF-distance;
   play.truth=lineOffset(play)<=0?'FAIR':'FOUL';play.hitBases=1;
  }else{
@@ -2518,7 +2518,7 @@ function createFieldPlay(job){
   play.endX=judge==='second'?rnd(-17,17):side*rnd(20,43);
   // 同一組牆面、黃線頂端及球皮高度決定判決與重播。
   play.endZ=outfieldWallZ(play.endX)+.32;
-  play.clearance=(clears?1:-1)*(Math.random()<.42?rnd(.06,.55):rnd(.65,2.95));
+  play.clearance=(clears?1:-1)*(Math.random()<(judge==='first'?.52:.42)?rnd(judge==='first'?.05:.06,judge==='first'?.45:.55):rnd(judge==='first'?.55:.65,judge==='first'?2.3:2.95));
   play.truth=play.clearance>0?'HOME RUN':'IN PLAY';play.hitBases=clears?4:2;
   // 深遠飛球不一定落地安打：外野手有機會接殺，此時所有跑者都必須先回觸原壘。
   play.flyCaught=!clears&&Math.random()<.32;
