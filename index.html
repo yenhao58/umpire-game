@@ -1855,7 +1855,7 @@ function animateCapTap(actor,t){
  }
 }
 function setCatcherTransparency(){
- const ghost=$('catcherMode').value==='ghost';
+ const ghost=umpireRole==='plate'&&$('catcherMode').value==='ghost';
  function visit(node){if(node.userData?.shadow)return;if(node.userData?.face){node.visible=!ghost;return}if(node.material){const all=Array.isArray(node.material)?node.material:[node.material];for(const m of all){m.transparent=ghost;m.opacity=ghost?0.10:1;m.depthWrite=!ghost;m.needsUpdate=true}}
   for(const child of node.children||[])visit(child)}
  visit(catcher.group);
@@ -1991,10 +1991,18 @@ function positionUmpiresDuringPlay(play,seconds){
   ump.legs[0].rotation.x=stride;ump.legs[1].rotation.x=-stride;
  });
 }
+const plateUmpire=character(0x132336,0x636975,.20,2.88);
+plateUmpire.group.userData.role='主審';equipCap(plateUmpire,0x101a22);
+plateUmpire.body.rotation.x=.16;
+plateUmpire.legs.forEach((leg,i)=>{leg.rotation.set(.24,0,i?.14:-.14);if(leg.userData.knee)leg.userData.knee.rotation.x=-.34});
+plateUmpire.arms.forEach((arm,i)=>{arm.rotation.set(.34,0,i?.16:-.16);arm.userData.elbow.rotation.x=.30});
+plateUmpire.group.visible=false;
 // 玩家站在裁判自己的眼睛位置；不得再畫出同一位裁判的後腦勺遮住鏡頭。
 function syncBaseUmpireVisibility(){
  const roles=['first','second','third'];
  baseUmpires.forEach((ump,i)=>{ump.group.visible=umpireRole!==roles[i]});
+ plateUmpire.group.visible=umpireRole!=='plate';
+ setCatcherTransparency();
 }
 // 每位被保送的打者擁有獨立的球員模型，可在畫面中跑向一壘並依強迫進壘推進。
 const bases=[null,null,null];
@@ -2750,7 +2758,7 @@ function beginBattedBall(){
  contactRunner.group.visible=true;
  if(umpireRole!=='plate'){$('roleTag').textContent=`📍 ${ROLE_NAMES[fieldPlay.umpireRole]}｜擊球判決`;$('fieldLegend').classList.remove('hidden')}
  $('calls').classList.add('hidden');$('hint').textContent=umpireRole==='plate'?'打者擊球！留在本壘觀看守備與跑壘':'打者擊球！留意界線、外野牆與跑者進壘時機';
- batter.group.visible=false;catcher.group.visible=false;zone.visible=false;edges.visible=false;ball.visible=true;ball.scale.setScalar(isWingFenceView()?.85:1.15);ball.position.copy(battedBallAt(fieldPlay,0));
+ batter.group.visible=false;catcher.group.visible=true;zone.visible=false;edges.visible=false;ball.visible=true;ball.scale.setScalar(isWingFenceView()?.85:1.15);ball.position.copy(battedBallAt(fieldPlay,0));
  if(isWingFenceView())positionWingFenceCoverage(0,ball.position);
  // 錄下「實際演出」的 3D 姿勢與攝影機，不會在挑戰時另生一個假想的接球畫面。
  fieldPlay.replayFrames=[];captureFieldReplayFrame();
@@ -2838,7 +2846,14 @@ function showFieldJudge(){
  const labels=['base','double'].includes(play.kind)?['SAFE 安全上壘','OUT 出局']:play.kind==='line'?['FAIR 界內球','FOUL 界外球']:['HOME RUN 全壘打','IN PLAY 場內球'];
  $('fieldTitle').textContent=`${ROLE_NAMES[play.umpireRole]}｜${play.kind==='double'?'雙殺轉傳':play.kind==='base'?'壘包攻防':play.kind==='line'?'邊線判決':'外野全壘打判決'}`;
  $('fieldPrompt').textContent=play.tagPlay?'比較手套觸及跑者與跑者踩到三壘的先後':['base','double'].includes(play.kind)?'看野手是否確實接住球並踩壘，與跑者抵達先後比較':play.kind==='line'?'白線本身屬界內，判定落點在內或外':'判斷球是否在界內飛越外野牆';
- $('fieldYes').textContent=labels[0];$('fieldNo').textContent=labels[1];$('fieldJudge').classList.remove('hidden');
+ const swap=play.kind==='line'&&play.side<0;
+ const shown=swap?[labels[1],labels[0]]:labels;
+ const opts=fieldOptions(play),shownOpts=swap?[opts[1],opts[0]]:opts;
+ $('fieldYes').textContent=shown[0];$('fieldNo').textContent=shown[1];
+ $('fieldYes').dataset.call=shownOpts[0];$('fieldNo').dataset.call=shownOpts[1];
+ $('fieldYes').className=swap?'call-negative':'call-positive';
+ $('fieldNo').className=swap?'call-positive':'call-negative';
+ $('fieldJudge').classList.remove('hidden');
  $('hint').textContent='請依剛才的跑壘與球路，做出壘審判決';
 }
 function addBattingRun(){if(halfInning%2===1)awayRuns++;else homeRuns++}
@@ -3716,7 +3731,7 @@ function showFieldReviewVerdict(){
   if(leg.userData.knee)leg.userData.knee.rotation.x=-.10;
   verdictUmpire.shoes[i].rotation.x=0;
  });
- const camPoint=fieldAlongOffsetPoint(side,along,7.0);
+ const camPoint=fieldAlongOffsetPoint(side,along,6.2);
  verdictCamera.position.set(camPoint.x,1.58,camPoint.z);
  verdictCamera.lookAt(spot.x,1.08,spot.z);
  verdictCamera.fov=isPortraitPhone()?56:42;
@@ -3725,9 +3740,10 @@ function showFieldReviewVerdict(){
  signalPose(verdictUmpire,finalCall,0,verdictCamera);
  const outcomeText=d.challenger==='crew'?'裁判組複核 · 最終判決'
   :d.right?'挑戰失敗 · 維持原判':'挑戰成功 · 改判';
- $('fieldReviewTitle').textContent=outcomeText+'：'+CALL_LABELS[finalCall];
- $('fieldReviewStatus').textContent=verdictUmpire.group.userData.role+'宣告：'+CALL_LABELS[finalCall];
- $('fieldReviewTiming').textContent='原判 '+d.value+' → 最終 '+finalCall;
+ $('pitchMeta').classList.add('hidden');$('fieldLegend').classList.add('hidden');
+ $('fieldReviewTitle').textContent=outcomeText;
+ $('fieldReviewStatus').textContent=CALL_LABELS[finalCall];
+ $('fieldReviewTiming').textContent=d.value===finalCall?'':'原判 '+d.value+' → 改判 '+finalCall;
  $('fieldReviewRuling').textContent=reviewDetail(fieldPlay)
   +(d.challenger==='crew'?'':d.right?'｜挑戰次數 −1':'｜保留挑戰次數')
   +(d.right?'':'｜誤判，信任度 −18');
@@ -3802,8 +3818,8 @@ function updateOutfieldBallDot(){
 function usingABSView(){return false} // ABS 已改主場景運鏡，不再切黑底獨立畫面（2D 相容模式同樣畫大巨蛋）。
 $('pitch').addEventListener('click',startPitch);$('callStrike').addEventListener('click',()=>makeCall(true));$('callBall').addEventListener('click',()=>makeCall(false));$('continue').addEventListener('click',next);$('difficulty').addEventListener('change',()=>{const d=$('difficulty').value;$('level').textContent=config[d].name;syncZone()});
 $('roleConfirm').addEventListener('click',confirmRole);$('changeRole').addEventListener('click',changeRole);
- $('fieldYes').addEventListener('click',()=>makeFieldCall(fieldOptions(fieldPlay)[0]));
- $('fieldNo').addEventListener('click',()=>makeFieldCall(fieldOptions(fieldPlay)[1]));
+ $('fieldYes').addEventListener('click',e=>makeFieldCall(e.currentTarget.dataset.call||fieldOptions(fieldPlay)[0]));
+ $('fieldNo').addEventListener('click',e=>makeFieldCall(e.currentTarget.dataset.call||fieldOptions(fieldPlay)[1]));
 $('catcherMode').addEventListener('change',setCatcherTransparency);
 $('batterHand').addEventListener('change',()=>{if(state==='idle'){applyBatterHand(desiredBatterHand());setDefense();if(umpireRole!=='plate')positionFieldCamera(umpireRole,'base')}});
 $('hudToggle').addEventListener('click',()=>{const hud=document.querySelector('.hud'),opened=hud.classList.toggle('settings-open');$('hudToggle').setAttribute('aria-expanded',String(opened));$('hudToggle').textContent=opened?'×':'⚙'});
