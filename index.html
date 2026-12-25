@@ -949,7 +949,7 @@ const INFIELD_ARC=28.96;
 }
 
 const dirtTexture=surfaceMap(256,256,c=>{
- c.fillStyle='#96603c';c.fillRect(0,0,256,256);
+ c.fillStyle='#8a5a3b';c.fillRect(0,0,256,256);
  let n=4411;const rand=()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296);
  for(let i=0;i<15000;i++){
   c.fillStyle=['rgba(80,50,32,.20)','rgba(150,104,70,.18)','rgba(112,72,46,.20)','rgba(176,134,98,.15)'][i%4];
@@ -960,8 +960,9 @@ const dirtTexture=surfaceMap(256,256,c=>{
   c.beginPath();const x=rand()*256,y=rand()*256;c.moveTo(x,y);c.lineTo(x+8+rand()*28,y+(rand()-.5)*7);c.stroke();
  }
 },3,3);
-const dirtMat=new THREE.MeshLambertMaterial({map:dirtTexture,color:0xd6c2ae});
-const dirtEdgeMat=new THREE.MeshLambertMaterial({map:dirtTexture,color:0xcdb9a6,transparent:true,opacity:.40,depthWrite:false});
+dirtTexture.repeat.set(6,6);
+const dirtMat=new THREE.MeshLambertMaterial({map:dirtTexture,color:0xc4b4a4});
+const dirtEdgeMat=new THREE.MeshLambertMaterial({map:dirtTexture,color:0xc0b2a2,transparent:true,opacity:.38,depthWrite:false});
 const dirtWornMat=new THREE.MeshLambertMaterial({map:dirtTexture,color:0x9a6a52});
 function dirtPatch(rx,rz,x,z,rotation=0,y=.022,material=dirtMat){
  const geometry=new THREE.CircleGeometry(1,56);geometry.rotateX(-Math.PI/2);
@@ -1251,7 +1252,7 @@ for(const [tierIndex,tier] of standTiers.entries()){
     const y=valueAt(tier.startY,absMid)+row*tier.rowRise+.20;
     const [x,,z]=bowlPoint(mid,radius,y);
     seatTransforms.push({x,y,z,deg:mid,seed:hash01(tierIndex*101+row,Math.round(mid*10))});
-    if(hash01(row*17+tierIndex,Math.round(mid*10),7)<tier.density*.72){
+    if(hash01(row*17+tierIndex,Math.round(mid*10),7)<tier.density*.48){
      audienceTransforms.push({x,y:y+.08,z,deg:mid,seed:hash01(row,Math.round(mid*10),tierIndex+3)});
     }
    }
@@ -1363,7 +1364,7 @@ ribbonBand([[-148,-58],[58,148]],22.2,18.6,3.1,suiteTexture,18);
 const dugouts=[];
 for(const side of [-1,1]){
  const group=new THREE.Group();
- const along=24,offset=21.0;
+ const along=27,offset=23.0;
  group.position.set(side*(along+offset)/Math.SQRT2,0,-(along-offset)/Math.SQRT2);
  group.rotation.y=side*Math.PI/4;scene.add(group);
  dugouts.push({side,group});
@@ -1386,7 +1387,7 @@ for(const side of [-1,1]){
  backWall.position.set(0,1.55,2.45);backWall.receiveShadow=true;
  part(.35,3.1,5.2,-14,1.55,0,0x1c262e);
  part(.35,3.1,5.2,14,1.55,0,0x1c262e);
- part(28.8,.24,5.2,0,3.02,.1,0x232a30);               // 遮棚
+ part(28.8,.18,5.2,0,3.02,.1,0x39434b);               // 遮棚
  part(28.8,.48,.25,0,2.72,-2.45,0x39434b);            // 前緣 fascia
  part(28.8,.09,.27,0,2.52,-2.45,0x8b9296);            // fascia 淺灰條
  part(20,.18,1.05,0,.62,1.35,0x6b4a34);               // 板凳
@@ -1502,7 +1503,7 @@ function domeHeight(x,zRelative){
  return ROOF.base+ROOF.height*Math.sqrt(Math.max(0,q));
 }
 const roofBeamMat=new THREE.MeshBasicMaterial({color:0xc7d0d6,transparent:true,opacity:.66});
-for(const z of [-118,-92,-66,-38,-8,24,52]){
+for(const z of [-118,-105,-92,-79,-66,-52,-38,-23,-8,8,24,38,52]){
  const reach=ROOF.rx*Math.sqrt(Math.max(0,1-(z/ROOF.rz)**2))*.985,points=[];
  for(let i=0;i<=36;i++){
   const x=-reach+2*reach*i/36;
@@ -1510,7 +1511,7 @@ for(const z of [-118,-92,-66,-38,-8,24,52]){
  }
  mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),42,.15,5,false),roofBeamMat);
 }
-for(const x of [-92,-64,-36,0,36,64,92]){
+for(const x of [-92,-78,-64,-50,-36,-18,0,18,36,50,64,78,92]){
  const reach=ROOF.rz*Math.sqrt(Math.max(0,1-(x/ROOF.rx)**2))*.985,points=[];
  for(let i=0;i<=36;i++){
   const z=-reach+2*reach*i/36;
@@ -1520,8 +1521,8 @@ for(const x of [-92,-64,-36,0,36,64,92]){
 }
 {
  const braces=[];
- for(let ring=1;ring<=5;ring++){
-  const k=ring/6;
+ for(let ring=1;ring<=9;ring++){
+   const k=ring/10;
   for(let i=0;i<72;i++){
    const a=i*Math.PI/36,b=(i+1)*Math.PI/36;
    const point=(angle,scale,drop=0)=>{
@@ -1535,7 +1536,7 @@ for(const x of [-92,-64,-36,0,36,64,92]){
  }
  const geometry=new THREE.BufferGeometry();
  geometry.setAttribute('position',new THREE.Float32BufferAttribute(braces,3));
- scene.add(new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({color:0xaeb9c1,transparent:true,opacity:.52})));
+ scene.add(new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({color:0xaeb9c1,transparent:true,opacity:.40})));
 }
 // 環場燈橋與中央喇叭簇。
 const floodTexture=surfaceMap(512,64,c=>{
