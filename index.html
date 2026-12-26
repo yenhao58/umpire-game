@@ -2487,7 +2487,7 @@ function simulateBattedTrajectory(play){
    if(vr>0){vel.x-=1.25*vr*ux;vel.z-=1.25*vr*uz}
   }
   if(pos.y<=seatSurface&&vel.y<0){
-   if(!landed&&play.kind==='line'){play.landingX=pos.x;play.landingZ=pos.z}
+   if(!landed&&play.kind==='line'){play.landingX=pos.x;play.landingZ=pos.z;play.firstGroundTime=time+dt}
    pos.y=seatSurface;
    const impact=-vel.y;
    if(impact>1.15){
@@ -2524,10 +2524,23 @@ function simulateBattedTrajectory(play){
  }
  play.trajectory={dt,samples};
  if(play.kind==='line'&&Number.isFinite(play.landingX)){
+  // 重播定格與實況都採用實際第一次觸地的時間。
+  play.landingTime=play.firstGroundTime??flight;
   const offset=(Math.abs(play.landingX)+play.landingZ-PLATE_HALF)/Math.SQRT2-LINE_HALF-BALL_RADIUS;
   play.truth=offset<=0?'FAIR':'FOUL';
  }
  play.bounceTimes=bounceTimes;
+ if(play.kind==='line'){
+  for(const hit of bounceTimes){
+   const b=trajectoryAt(play,hit.time);
+   const across=(Math.abs(b.x)+b.z-PLATE_HALF)/Math.SQRT2;
+   const along=(Math.abs(b.x)-b.z+PLATE_HALF)/Math.SQRT2;
+   if(b.y>BALL_RADIUS+.0001||along>POLE_DISTANCE||Math.abs(across)>LINE_HALF+BALL_RADIUS)continue;
+   // 擦線時由白線邊緣起粉，不能從彈起後的球位起粉。
+   const shift=(across-clamp(across,-LINE_HALF,LINE_HALF))/Math.SQRT2;
+   hit.chalk={x:b.x-play.side*shift,z:b.z-shift};
+  }
+ }
  play.bounceSoundIndex=0;
  return play;
 }
@@ -2987,6 +3000,7 @@ function showRecordedFieldReplayFrame(progress,angle=0){
   // 牆頂碰撞可能發生在兩幀之間，依同一顆球已保存的軌跡參數取樣。
   ball.position.copy(battedBallAt(fieldPlay,clamp(progress,0,1)));
   if(fieldPlay.catchPlay)poseOutfieldCatch(fieldPlay,time);
+  showLineChalk(fieldPlay,time);
   if(angle===0){fieldCamera.zoom=1;fieldCamera.updateProjectionMatrix();return}
   const p=fieldPlay,cam=angle===1?fieldReplaySideCamera:fieldReplayLowCamera;cam.fov=isPortraitPhone()?(angle===1?62:58):(angle===1?43:39);
   const b=ball.position,wide=angle===1,side=p.side;
@@ -3546,6 +3560,34 @@ function updateBallTrail(){
  ballTrailGeo.setDrawRange(0,ballTrailHistory.length);
  ballTrail.visible=ballTrailHistory.length>1;
 }
+// 依球場時間取樣同一撮白粉，慢動作與定格不會重新抽樣或持續噴粉。
+const chalkMap=surfaceMap(64,64,c=>{
+ const fade=c.createRadialGradient(32,32,0,32,32,32);
+ fade.addColorStop(0,'rgba(255,255,255,.9)');
+ fade.addColorStop(.50,'rgba(255,255,255,.34)');
+ fade.addColorStop(1,'rgba(255,255,255,0)');
+ c.fillStyle=fade;c.fillRect(0,0,64,64);
+});
+const chalkPuffs=Array.from({length:6},()=>{
+ const puff=new THREE.Sprite(new THREE.SpriteMaterial({map:chalkMap,transparent:true,depthWrite:false}));
+ puff.visible=false;scene.add(puff);return puff;
+});
+function showLineChalk(play,time){
+ const hit=play?.kind==='line'&&play.bounceTimes?.find(h=>h.chalk&&time>=h.time-1e-8&&time<h.time+.38);
+ for(let i=0;i<chalkPuffs.length;i++){
+  const puff=chalkPuffs[i];
+  puff.visible=!!hit;
+  if(!hit)continue;
+  const t=clamp((time-hit.time)/.38,0,1),a=i*2.4;
+  const spread=.052+t*.19;
+  const forward=.035+t*.22+Math.sin(a)*spread;
+  const across=Math.cos(a)*spread;
+  puff.position.set(hit.chalk.x+play.side*(forward+across)*.7071,
+   .064+t*(.14+.09*(i%3)),hit.chalk.z+(across-forward)*.7071);
+  puff.scale.set(.12+t*.34,.075+t*.25,1);
+  puff.material.opacity=.31*hit.intensity*(1-t)**1.5;
+ }
+}
 const dustTexture=surfaceMap(64,64,c=>{
  const gradient=c.createRadialGradient(32,32,2,32,32,30);
  gradient.addColorStop(0,'rgba(196,164,128,.75)');
@@ -3570,6 +3612,7 @@ function spawnTurfDust(position,intensity=1){
  }
 }
 function updateBallShadowAndDust(dt){
+ if(state!=='field-replay')showLineChalk(state==='batted'?fieldPlay:null,elapsed);
  ballShadow.visible=ball.visible&&ball.position.y<24;
  if(ballShadow.visible){
   const height=Math.max(0,ball.position.y-BALL_RADIUS);
@@ -3934,7 +3977,8 @@ pitcher.legs[0].rotation.x=Math.sin(t*Math.PI)*.65;catcher.arms[0].rotation.x=-.
   while(fieldPlay.bounceTimes&&fieldPlay.bounceSoundIndex<fieldPlay.bounceTimes.length
         &&elapsed>=fieldPlay.bounceTimes[fieldPlay.bounceSoundIndex].time){
    playTurfBounce(fieldPlay.bounceTimes[fieldPlay.bounceSoundIndex].intensity);
-   spawnTurfDust(ball.position,fieldPlay.bounceTimes[fieldPlay.bounceSoundIndex].intensity);
+   const hit=fieldPlay.bounceTimes[fieldPlay.bounceSoundIndex];
+   if(!hit.chalk)spawnTurfDust(ball.position,hit.intensity);
    fieldPlay.bounceSoundIndex++;
   }
   if(umpireRole==='plate'&&fieldPlay.ended){
