@@ -219,7 +219,7 @@ body.abs-zoom .abs-measure{top:auto;bottom:53%;background:transparent;border:0;b
 <label id="qualityPicker" class="quality-picker" for="qualityMode">畫質 <select id="qualityMode" aria-label="畫質設定"><option value="sharp" selected>清晰</option><option value="balanced">省電</option></select></label>
 <label id="soundPicker" class="quality-picker" for="soundMode">音效 <select id="soundMode" aria-label="音效設定"><option value="on" selected>開</option><option value="off">關</option></select></label>
 <div id="fieldLegend" class="field-legend hidden">左右線 335 呎 · 中外野 400 呎｜白線與黃標竿屬界內</div>
-<div id="roleGate" class="role-gate"><div class="role-card"><h1>⚾ 台北大巨蛋｜裁判執法任務</h1><p>打者隨機選球。主審判好壞球，擊球後從本壘觀察壘審手勢。一、三壘審負責界內外、全壘打及壘包攻防。二壘審玩法暫停。</p><label for="roleSelect">本場擔任哪一位裁判（固定執法三局）？</label><select id="roleSelect"><option value="plate">本壘主審｜好壞球、ABS、觀看守備</option><option value="first">一壘審｜右線界內外、全壘打、壘包攻防</option><option value="third">三壘審｜左線界內外、全壘打、壘包攻防</option></select><button id="roleConfirm" type="button">進入球場執法</button><div class="rule-note">每隊可挑戰 2 次，失敗才扣次數；主審明顯誤判且仍有次數時必定 ABS 挑戰。壘審明顯誤判必重播，次數用完由裁判組複核。接近的判決偶爾也會被挑戰。</div></div></div>
+<div id="roleGate" class="role-gate"><div class="role-card"><h1>⚾ 台北大巨蛋｜裁判執法任務</h1><p>打者隨機選球。主審判好壞球，擊球後從本壘觀察壘審手勢。一、三壘審負責界內外、全壘打及壘包攻防。二壘審玩法暫停。</p><label for="roleSelect">本場擔任哪一位裁判（固定執法三局）？</label><select id="roleSelect"><option value="plate">本壘主審｜好壞球、ABS、觀看守備</option><option value="first">一壘審｜右線界內外、全壘打、壘包攻防</option><option value="third">三壘審｜左線界內外、全壘打、壘包攻防</option></select><button id="roleConfirm" type="button">進入球場執法</button><div class="rule-note">每隊可挑戰 2 次，失敗才扣次數；主審明顯誤判且仍有次數時必定 ABS 挑戰。壘審明顯誤判必重播，次數用完由裁判組複核。判對時，只有很接近且球隊還有次數的球才有 45% 機會被挑戰。</div></div></div>
 <div id="outfieldBallDot" class="hidden" aria-hidden="true"></div>
 <div id="homerRundown" class="homer-rundown hidden" role="status"><strong>全壘打</strong><span id="homerShot">打者繞壘</span></div>
 <div id="roleTag" class="role-tag hidden">本壘主審</div><button id="changeRole" class="switch-role hidden" type="button">⇄ 更換職位</button>
@@ -2598,7 +2598,7 @@ function createFieldPlay(job){
   play.endZ=wallZ+(play.catchVariant==='drop-behind'?rnd(2.5,6):play.catchVariant==='drop-front'?rnd(9,18):rnd(5,15));
   play.catchHeight=play.endZ-wallZ<8?rnd(1.95,2.28):rnd(1.65,2.05);
   play.eventTime=Math.round(rnd(2.85,3.35)*120)/120;play.catchTime=play.eventTime;
-  play.catchMargin=rnd(.04,.55);
+  play.catchMargin=Infinity; // 接殺準備完成後依實際接球高度或落地位置計算。
   play.truth=play.flyCaught?'OUT':'NO CATCH';play.hitBases=play.flyCaught?0:2;
   play.outfielderIndex=play.endX<-18?4:play.endX>18?6:5;
   play.tagThird=Math.random()<.72;play.tagSecond=Math.random()<.38;
@@ -2701,6 +2701,13 @@ function prepareOutfieldCatch(p,f){
  const x=p.endX-offset.x,z=p.endZ-offset.z;
  const miss=p.flyCaught?0:front?-.95:3.4;
  p.receive={yaw,angle,bend,lift,x:x+(p.flyCaught?0:p.side*.65),z:z+miss};
+ // 接到球看球皮離地多高，漏接看第一次落地時球皮離手套接球點多遠。
+ if(p.flyCaught)p.catchMargin=Math.max(0,p.catchHeight-BALL_RADIUS);
+ else if(p.bounceTimes?.length){
+  const landing=trajectoryAt(p,p.bounceTimes[0].time);
+  const reachPoint=offset.clone().add(new THREE.Vector3(p.receive.x,lift,p.receive.z));
+  p.catchMargin=Math.max(0,landing.distanceTo(reachPoint)-BALL_RADIUS);
+ }
 }
 function poseOutfieldCatch(p,seconds){
  const f=fielders[p.outfielderIndex],r=p.receive,g=f.group;
@@ -3135,12 +3142,12 @@ function chooseFieldChallenger(play,called,roll=Math.random()){
  const {margin,limit}=fieldEvidence(play);
  const available=challengeStock[team]>0;
  if(called!==play.truth){
-  // 接殺的 catchMargin 是抽樣值，不能拿它跳過真實的接殺誤判。
+  // 接殺誤判維持必複核。
   if(play.catchPlay||!Number.isFinite(margin)||margin+1e-10>=limit/2)return available?team:'crew';
   return available&&roll<.75+.25*margin/(limit/2)?team:null;
  }
- // 判對只在接近時有機會重播，最接近 35%，到門檻降為 10%。
- return available&&margin<=limit+1e-10&&roll<.35-.25*margin/limit?team:null;
+ // 與明顯誤判共用分界，判對且很接近時才抽一次。
+ return available&&margin+1e-10<limit/2&&roll<CLOSE_CORRECT_CHANCE?team:null;
 }
 function reviewDetail(p){
  const cm=v=>Math.abs(v)<.001?'不足 0.1 公分':(Math.abs(v)*100).toFixed(1)+' 公分';
@@ -3566,6 +3573,7 @@ function isStrike(x,y){return closestDistance(x,y)<=BALL_RADIUS+1e-10}
 const OBVIOUS_MISS_METERS=.04;
 // 判對時只有幾乎壓線的球才可能被誤挑戰，離分界 2 公分以上就沒人會浪費次數。
 const MISTAKEN_CHALLENGE_EDGE_METERS=.02;
+const CLOSE_CORRECT_CHANCE=.45;
 function distanceFromStrikeBoundary(x,y){
  const outside=closestDistance(x,y);
  if(outside>0)return Math.abs(outside-BALL_RADIUS);
@@ -3573,7 +3581,7 @@ function distanceFromStrikeBoundary(x,y){
  return BALL_RADIUS+inside;
 }
 // 打者只能挑戰主審判的好球；投捕只能挑戰主審判的壞球。
-// 誤判越明顯，挑戰機率越高；明顯誤判必定挑戰。判對時只剩壓線球有少量誤挑戰。
+// 誤判越明顯，挑戰機率越高；明顯誤判必定挑戰。判對時只剩壓線球可能被挑戰。
 function battingTeam(){return halfInning%2?'away':'home'}
 function teamForChallenger(side){return side==='batter'?battingTeam():(battingTeam()==='away'?'home':'away')}
 function hasChallenge(side){return challengeStock[teamForChallenger(side)]>0}
@@ -3583,9 +3591,9 @@ function chooseChallenger(p,roll=Math.random()){
  // 明顯誤判不用擲機率：紅中判壞球、離譜外角判好球，球員一定拍頭。
  if(wrong&&gap+1e-10>=OBVIOUS_MISS_METERS)return side;
  // 壓線附近的誤判，離分界越遠球員越有把握，機率由 60% 線性升到 100%。
- // 判對時反過來：只有幾乎壓線才有最高 6% 的誤挑戰，稍離分界就沒人挑戰。
+ // 判對時反過來：距分界不足 2 公分才適用固定機率。
  const chance=wrong?.60+.40*gap/OBVIOUS_MISS_METERS
-   :gap<MISTAKEN_CHALLENGE_EDGE_METERS?.06*(1-gap/MISTAKEN_CHALLENGE_EDGE_METERS):0;
+   :gap+1e-10<MISTAKEN_CHALLENGE_EDGE_METERS?CLOSE_CORRECT_CHANCE:0;
  return roll<chance?side:null;
 }
 function makeTarget(c){if(Math.random()<c.edge){const edge=Math.floor(Math.random()*4),margin=rnd(-.11,.11);if(edge===0)return{x:ZONE.xMin+margin,y:rnd(ZONE.yMin-.08,ZONE.yMax+.08)};if(edge===1)return{x:ZONE.xMax+margin,y:rnd(ZONE.yMin-.08,ZONE.yMax+.08)};if(edge===2)return{x:rnd(ZONE.xMin-.08,ZONE.xMax+.08),y:ZONE.yMin+margin};return{x:rnd(ZONE.xMin-.08,ZONE.xMax+.08),y:ZONE.yMax+margin}}return{x:rnd(-.52,.52),y:rnd(.2,1.42)}}
