@@ -2116,6 +2116,7 @@ function setDefense(){
   f.group.position.set(x,0,z);
   f.group.rotation.y=i===0&&alignment.hold?Math.atan2(x,z-MOUND_Z):Math.PI;
   f.group.position.y=-.045;f.body.rotation.x=.10;
+  if(i>=4){f.group.rotation.x=0;f.arms[1].rotation.z=.18}
   f.legs.forEach((leg,legIndex)=>{
    leg.rotation.set(.30,0,legIndex?.17:-.17);
    if(leg.userData.knee)leg.userData.knee.rotation.x=-.52;
@@ -2431,7 +2432,7 @@ function simulateBattedTrajectory(play){
   const dragScale=Math.exp(-drag*dt);
   vel.x*=dragScale;vel.z*=dragScale;
   pos.x+=vel.x*dt;pos.y+=vel.y*dt;pos.z+=vel.z*dt;
-  if(play.catchPlay&&play.flyCaught&&time+dt>=play.eventTime){
+  if(play.catchPlay&&play.flyCaught&&time+dt>=play.eventTime-1e-9){
    pos.x=play.endX;pos.y=play.catchHeight;pos.z=play.endZ;vel.x=vel.y=vel.z=0;frozen=true;continue;
   }
 
@@ -2498,6 +2499,15 @@ function simulateBattedTrajectory(play){
     const next=Math.max(0,speed-(beyondWall&&play.kind==='fence'&&play.clearance>0?11:5.8)*dt),scale=next/speed;
     vel.x*=scale;vel.z*=scale;
    }
+  }
+ }
+ // 修正離散積分的微小誤差，讓最後一段飛行平順接上手套。
+ if(play.catchPlay&&play.flyCaught){
+  const n=Math.round(flight/dt),prev=samples[n-1],before=samples[n-2];
+  const correction=samples[n].map((v,i)=>v-2*prev[i]+before[i]);
+  for(let k=1;k<n;k++){
+   const w=easeSignal(k/n);
+   for(let i=0;i<3;i++)samples[k][i]+=correction[i]*w;
   }
  }
  play.trajectory={dt,samples};
@@ -2587,7 +2597,7 @@ function createFieldPlay(job){
   play.flyCaught=play.catchVariant==='caught';
   play.endZ=wallZ+(play.catchVariant==='drop-behind'?rnd(2.5,6):play.catchVariant==='drop-front'?rnd(9,18):rnd(5,15));
   play.catchHeight=play.endZ-wallZ<8?rnd(1.95,2.28):rnd(1.65,2.05);
-  play.eventTime=rnd(2.85,3.35);play.catchTime=play.eventTime;
+  play.eventTime=Math.round(rnd(2.85,3.35)*120)/120;play.catchTime=play.eventTime;
   play.catchMargin=rnd(.04,.55);
   play.truth=play.flyCaught?'OUT':'NO CATCH';play.hitBases=play.flyCaught?0:2;
   play.outfielderIndex=play.endX<-18?4:play.endX>18?6:5;
@@ -2664,6 +2674,66 @@ function receiveFirst(p,time){
  f.arms[0].rotation.set(.38*ready,0,-.18);f.arms[0].userData.elbow.rotation.x=.93*ready+.22;
  f.glove.position.set(.17,.70,-.37).lerp(pocket,ready);
  f.glove.rotation.set(-.2*stretch,0,-.22*ready);
+}
+// 外野手的手套與球共用同一個掌心座標。實況與慢動作都用同一套關節姿勢。
+function outfieldPocket(f,shoulder,bend){
+ const arm=f.arms[1],{elbow,palm}=arm.userData;
+ arm.rotation.set(shoulder,0,0);
+ elbow.rotation.set(bend,0,0);
+ arm.updateMatrix();elbow.updateMatrix();palm.updateMatrix();
+ const hand=new THREE.Vector3().applyMatrix4(palm.matrix).applyMatrix4(elbow.matrix).applyMatrix4(arm.matrix);
+ f.glove.position.copy(hand);
+ f.glove.position.y+=.061;
+ f.glove.position.z-=.032;
+ // 球心貼在手套正面、略低於指套，球皮仍看得見。
+ return f.glove.position.clone().add(new THREE.Vector3(0,.060,-.083));
+}
+function prepareOutfieldCatch(p,f){
+ const front=p.catchVariant==='drop-front';
+ const yaw=Math.atan2(p.endX,p.endZ);
+ const bend=.26;
+ const reach=2*.305*Math.cos(bend/2);
+ const shoulder=front?.32:Math.acos(clamp((f.arms[1].position.y+.121-p.catchHeight)/reach,-1,1))-bend/2;
+ const angle=Math.min(2.48,shoulder);
+ const pocket=outfieldPocket(f,angle,bend);
+ const lift=front?0:Math.max(0,p.catchHeight-pocket.y);
+ const offset=pocket.clone().applyAxisAngle(new THREE.Vector3(0,1,0),yaw);
+ const x=p.endX-offset.x,z=p.endZ-offset.z;
+ const miss=p.flyCaught?0:front?-.95:3.4;
+ p.receive={yaw,angle,bend,lift,x:x+(p.flyCaught?0:p.side*.65),z:z+miss};
+}
+function poseOutfieldCatch(p,seconds){
+ const f=fielders[p.outfielderIndex],r=p.receive,g=f.group;
+ const delta=seconds-p.eventTime,front=p.catchVariant==='drop-front';
+ const travel=clamp(seconds/(p.eventTime-.42),0,1);
+ const start=p.outfielderStart;
+ const x=lerp(start.x,r.x,easeSignal(travel)),z=lerp(start.z,r.z,easeSignal(travel));
+ if(travel<1)runTo(f,x,z);
+ else{
+  const turn=easeSignal((delta+.42)/.32);
+  const heading=Math.atan2(start.x-r.x,start.z-r.z);
+  const diff=r.yaw-heading;
+  const jump=clamp(1-(delta/.29)**2,0,1);
+  g.position.set(x,jump*r.lift,z);
+  g.rotation.set(0,heading+turn*Math.atan2(Math.sin(diff),Math.cos(diff)),0);
+  f.legs.forEach((leg,i)=>{leg.rotation.x=i?.10:-.14;if(leg.userData.knee)leg.userData.knee.rotation.x=-.18});
+ }
+ const raise=easeSignal((delta+.68)/.64);
+ const settle=easeSignal((delta-.075)/.5);
+ f.body.rotation.x=front?.32*raise*(1-settle):.06;
+ f.arms[0].rotation.x=lerp(-.34,.78,raise);
+ if(!p.flyCaught&&delta>.35){
+  const target=clampInsideField(ball.position.x,ball.position.z);
+  const chase=clamp((delta-.35)/1.1,0,1);
+  runTo(f,lerp(x,target.x,chase*.8),lerp(z,target.z,chase*.8));
+ }
+ const angle=lerp(lerp(.32,r.angle,raise),p.flyCaught?.83:.28,settle);
+ const bend=lerp(lerp(.65,r.bend,raise),p.flyCaught?1.44:.56,settle);
+ const pocket=outfieldPocket(f,angle,bend);
+ if(p.flyCaught&&delta>=-1e-8){
+  g.updateWorldMatrix(true,false);
+  ball.position.copy(g.localToWorld(pocket));
+ }
 }
 function battedBallAt(play,t){
  if(play.kind==='base'||play.kind==='double'){
@@ -2818,7 +2888,7 @@ function beginBattedBall(){
   fieldPlay.coverStarts=coverIndices.map(index=>({index,yaw:fielders[index].group.rotation.y,x:fielders[index].group.position.x,z:fielders[index].group.position.z}));
   if(fieldPlay.kind==='double')fieldPlay.forcedRunner=bases[0];
  }
- if(fieldPlay.catchPlay){const f=fielders[fieldPlay.outfielderIndex];fieldPlay.outfielderStart={x:f.group.position.x,z:f.group.position.z}}
+ if(fieldPlay.catchPlay){const f=fielders[fieldPlay.outfielderIndex];fieldPlay.outfielderStart={x:f.group.position.x,z:f.group.position.z};prepareOutfieldCatch(fieldPlay,f);poseOutfieldCatch(fieldPlay,0)}
  const occupied=new Set(bases.filter(Boolean));contactRunner=runnerPool.find(r=>!occupied.has(r));
  if(!contactRunner)throw Error('找不到可用的打者跑壘模型');
  contactRunner.group.position.set(batterHomeX(),0,0);
@@ -2897,6 +2967,7 @@ function showRecordedFieldReplayFrame(progress,angle=0){
   ball.scale.setScalar(1);
   // 牆頂碰撞可能發生在兩幀之間，依同一顆球已保存的軌跡參數取樣。
   ball.position.copy(battedBallAt(fieldPlay,clamp(progress,0,1)));
+  if(fieldPlay.catchPlay)poseOutfieldCatch(fieldPlay,time);
   if(angle===0){fieldCamera.zoom=1;fieldCamera.updateProjectionMatrix();return}
   const p=fieldPlay,cam=angle===1?fieldReplaySideCamera:fieldReplayLowCamera;cam.fov=isPortraitPhone()?(angle===1?62:58):(angle===1?43:39);
   const b=ball.position,wide=angle===1,side=p.side;
@@ -3072,7 +3143,7 @@ function reviewDetail(p){
   return off>0?'球皮離線 '+cm(off):off>=-2*(LINE_HALF+BALL_RADIUS)?'球體觸及白線':'球落在界內';
  }
  if(p.kind==='fence'){
-   if(p.catchPlay)return p.flyCaught?'球確實進手套接殺':'球先落地，離手套 '+cm(p.catchMargin);
+   if(p.catchPlay)return p.flyCaught?'球確實進手套接殺':'球先落地，未完成接殺';
    return (p.clearance>0?'越過黃線 ':'未越過黃線 ')+cm(p.clearance);
   }
  return (p.truth==='SAFE'?'跑者先到 ':p.tagPlay?'先觸及跑者 ':'傳球先到 ')+Math.round(fieldEvidence(p).margin*1000)+' ms';
@@ -3777,6 +3848,7 @@ pitcher.legs[0].rotation.x=Math.sin(t*Math.PI)*.65;catcher.arms[0].rotation.x=-.
   if(t>=1){if(pitch.contact)beginBattedBall();else{playGlovePop(pitch.speedMph);state='waiting';ball.visible=false;$('calls').classList.remove('hidden');$('hint').textContent='請判決剛才這顆球是好球還是壞球'}}}
  else if(state==='batted'){
   elapsed+=dt;const u=clamp(elapsed/fieldPlay.duration,0,1);ball.position.copy(battedBallAt(fieldPlay,u));
+  if(fieldPlay.catchPlay)poseOutfieldCatch(fieldPlay,Math.min(elapsed,fieldPlay.duration));
   while(fieldPlay.bounceTimes&&fieldPlay.bounceSoundIndex<fieldPlay.bounceTimes.length
         &&elapsed>=fieldPlay.bounceTimes[fieldPlay.bounceSoundIndex].time){
    playTurfBounce(fieldPlay.bounceTimes[fieldPlay.bounceSoundIndex].intensity);
@@ -3801,50 +3873,6 @@ pitcher.legs[0].rotation.x=Math.sin(t*Math.PI)*.65;catcher.arms[0].rotation.x=-.
    positionFoulLineCoverage(umpireRole==='first'?1:-1,fieldPlay,clamp((elapsed-.14)/Math.max(.80,fieldPlay.duration*.56),0,1));
   }
   positionUmpiresDuringPlay(fieldPlay,elapsed);
-  if(fieldPlay.catchPlay){
-   // 外野手拼命追高飛球：跑向落點、手套跟著舉起；接殺進手套、差一點在面前落地、或越過頭頂落地。
-   const f=fielders[fieldPlay.outfielderIndex],source=fieldPlay.outfielderStart;
-   const variant=fieldPlay.catchVariant;
-   const stopZ=fieldPlay.endZ+(variant==='caught'?.45:variant==='drop-front'?2.1:3.4);
-   const t=clamp(elapsed/fieldPlay.eventTime,0,1);
-   const travel=clamp(elapsed/Math.max(.6,fieldPlay.eventTime-.25),0,1);
-   const ease=travel*travel*(3-2*travel);
-   const px=lerp(source.x,fieldPlay.endX,ease),pz=lerp(source.z,stopZ,ease);
-   if(travel<1)runTo(f,px,pz);
-   else{f.group.position.set(px,0,pz);f.group.rotation.x=0;
-    f.legs.forEach((leg,i)=>{leg.rotation.x=i?.10:-.14;if(leg.userData.knee)leg.userData.knee.rotation.x=-.18});
-    const faceYaw=Math.atan2(-(fieldPlay.endX-px),-(fieldPlay.endZ-pz));
-    let dy=faceYaw-f.group.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));
-    f.group.rotation.y+=dy*.18;
-   }
-   const raise=easeSignal((t-.55)/.45);
-   if(elapsed<fieldPlay.eventTime){
-    const gloveY=variant==='drop-front'?lerp(.72,.55,raise):lerp(.72,Math.min(fieldPlay.catchHeight,2.08),raise);
-    f.arms[1].rotation.x=lerp(-.45,variant==='drop-front'?1.45:2.78,raise);
-    f.arms[1].userData.elbow.rotation.x=lerp(.42,.12,raise);
-    f.arms[0].rotation.x=lerp(-.34,.55,raise);
-    if(f.glove)f.glove.position.set(.30,gloveY,variant==='drop-front'?-.62:-.34);
-    f.body.rotation.x=variant==='drop-front'?.38*raise:.10;
-   }else if(fieldPlay.flyCaught){
-    const settle=easeSignal((elapsed-fieldPlay.eventTime)/.45);
-    f.arms[1].rotation.x=lerp(2.78,1.12,settle);
-    f.arms[1].userData.elbow.rotation.x=lerp(.12,.55,settle);
-    if(f.glove)f.glove.position.set(.30,lerp(Math.min(fieldPlay.catchHeight,2.08),1.28,settle),-.38);
-    f.body.rotation.x=.06;
-    let dy=Math.PI-f.group.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));
-    f.group.rotation.y+=dy*.10;
-   }else{
-    const settle=easeSignal((elapsed-fieldPlay.eventTime)/.5);
-    f.arms[1].rotation.x=lerp(variant==='drop-front'?1.45:2.78,-.30,settle);
-    if(f.glove)f.glove.position.set(.24,lerp(variant==='drop-front'?.55:Math.min(fieldPlay.catchHeight,2.08),.72,settle),-.40);
-    f.body.rotation.x=.12;
-    if(elapsed>fieldPlay.eventTime+.35){
-     const target=clampInsideField(ball.position.x,ball.position.z);
-     const chase=clamp((elapsed-fieldPlay.eventTime-.35)/1.1,0,1);
-     runTo(f,lerp(px,target.x,chase*.8),lerp(pz,target.z,chase*.8));
-    }
-   }
-  }
   if(fieldPlay.kind==='base'||fieldPlay.kind==='double'){
    const f=fielders[fieldPlay.fielderIndex],e=clamp(elapsed/(fieldPlay.fieldingTime||1.05),0,1);
    f.group.position.set(lerp(fieldPlay.fielderStart.x,fieldPlay.endX,e),0,lerp(fieldPlay.fielderStart.z,fieldPlay.endZ,e));
@@ -3988,7 +4016,7 @@ pitcher.legs[0].rotation.x=Math.sin(t*Math.PI)*.65;catcher.arms[0].rotation.x=-.
 function isAirPlay(p){return p.kind==='line'||p.kind==='fence'}
 function fieldReviewOpening(play){
  if(isAirPlay(play)){
-  const event=play.catchPlay?play.eventTime:(play.landingTime??play.duration*WALL_T);
+  const event=play.catchPlay?(play.flyCaught?play.eventTime:play.bounceTimes?.[0]?.time??play.eventTime):(play.landingTime??play.duration*WALL_T);
   return {event,start:Math.max(0,event-.85),end:Math.min(play.duration,event+(play.kind==='line'?.85:.65))};
  }
  const {runnerArrival,throwArrival,duration}=play;
