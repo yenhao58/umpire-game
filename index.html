@@ -302,10 +302,10 @@ const optimalPixelRatio=()=>{
 const BASE_DISTANCE=27.432,BASE_AXIS=BASE_DISTANCE/Math.SQRT2;
 const LINE_HALF=.08, RAIL_TOP=3.64, WALL_T=.91;
 const POLE_DISTANCE=102.108,POLE_AXIS=POLE_DISTANCE/Math.SQRT2,OUTFIELD_WALL_HEIGHT=3.5;
-const OUTFIELD_PROFILE=[[-POLE_AXIS,PLATE_HALF-POLE_AXIS],[-60,-93.3],[-41,-110.2],[-20,-119.4],[0,-121.92],[20,-119.4],[41,-110.2],[60,-93.3],[POLE_AXIS,PLATE_HALF-POLE_AXIS]];
+const OUTFIELD_PROFILE=[[-POLE_AXIS,PLATE_HALF-POLE_AXIS],[-60,-93.3],[-41,-110.2],[-20,-119.4],[0,PLATE_HALF-121.92],[20,-119.4],[41,-110.2],[60,-93.3],[POLE_AXIS,PLATE_HALF-POLE_AXIS]];
 // 壘包中心：90呎量到壘包靠界線的後角，包身在界內、界線沿包的界外側邊通過。
 const BASE_POSITIONS=[{x:BASE_AXIS-.2695,z:PLATE_HALF-BASE_AXIS},{x:0,z:PLATE_HALF-2*BASE_AXIS},{x:-BASE_AXIS+.2695,z:PLATE_HALF-BASE_AXIS}];
-const MOUND_Z=-18.44;
+const MOUND_Z=PLATE_HALF-18.4404-.075;
 function outfieldWallZ(x){const v=Math.abs(x),pts=OUTFIELD_PROFILE.filter(p=>p[0]>=0);for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(v<=b[0])return a[1]+(b[1]-a[1])*(v-a[0])/(b[0]-a[0]);}return PLATE_HALF-POLE_AXIS;}
 function clampInsideField(x,z){
  // 全壘打牆前 2.4 公尺停下；界外側看台前也停下，野手不穿牆不進觀眾席。
@@ -880,7 +880,7 @@ const dirt=mat(0x7d5138);
 // 依實拍：界內外都是均勻淺中綠人工草皮（幾乎無割草條紋），
 // 一三壘線到看台之間有大片綠色界外區，橘紅只有看台與外野牆邊一圈警戒帶。
 const turfTexture=surfaceMap(256,256,c=>{
- c.fillStyle='#4a7d3e';c.fillRect(0,0,256,256);
+ c.fillStyle='#467e46';c.fillRect(0,0,256,256);
  let n=9182;const rand=()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296);
  for(let i=0;i<26000;i++){
   c.fillStyle=rand()<.5?'rgba(38,92,40,.11)':'rgba(168,214,140,.09)';
@@ -935,7 +935,7 @@ const INFIELD_ARC=28.96;
  }
  const infieldTexture=turfTexture.clone();infieldTexture.repeat.set(.20,.20);infieldTexture.needsUpdate=true;
  const infieldSkin=mesh(new THREE.ShapeGeometry(infieldShape),
-  new THREE.MeshLambertMaterial({map:infieldTexture,color:0xe6ecd8,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2}));
+  new THREE.MeshLambertMaterial({map:infieldTexture,color:0xcedfc9,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2}));
  infieldSkin.rotation.x=-Math.PI/2;infieldSkin.position.y=.017;infieldSkin.receiveShadow=true;infieldSkin.frustumCulled=false;
  const wornTurf=new THREE.MeshBasicMaterial({color:0x1e4d30,transparent:true,opacity:.28,depthWrite:false});
  // 磨損帶只留一→二、二→三壘間；本壘到一／三壘不畫，避免壓住界線與打擊區。
@@ -943,22 +943,11 @@ const INFIELD_ARC=28.96;
  for(let i=1;i<pathPoints.length;i++){
   groundStripe(pathPoints[i-1][0],pathPoints[i-1][1],pathPoints[i][0],pathPoints[i][1],1.15,wornTurf,.019);
  }
- const arcChalk=new THREE.MeshBasicMaterial({color:0xe6e2d4,transparent:true,opacity:.95,side:THREE.DoubleSide});
- const arcVertices=[],arcIndices=[];
- for(let i=0;i<=56;i++){
-  const a=Math.PI/4+i*Math.PI/2/56,cos=Math.cos(a),sin=Math.sin(a);
-  arcVertices.push(cos*(INFIELD_ARC-.07),.026,PLATE_HALF-sin*(INFIELD_ARC-.07),
-   cos*(INFIELD_ARC+.07),.026,PLATE_HALF-sin*(INFIELD_ARC+.07));
-  if(i<56){const v=i*2;arcIndices.push(v,v+1,v+2,v+1,v+3,v+2)}
- }
- const arcGeometry=new THREE.BufferGeometry();
- arcGeometry.setAttribute('position',new THREE.Float32BufferAttribute(arcVertices,3));
- arcGeometry.setIndex(arcIndices);
- mesh(arcGeometry,arcChalk);
+
 }
 
 const dirtTexture=surfaceMap(256,256,c=>{
- c.fillStyle='#8a5a3b';c.fillRect(0,0,256,256);
+ c.fillStyle='#b57958';c.fillRect(0,0,256,256);
  let n=4411;const rand=()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296);
  for(let i=0;i<15000;i++){
   c.fillStyle=['rgba(80,50,32,.20)','rgba(150,104,70,.18)','rgba(112,72,46,.20)','rgba(176,134,98,.15)'][i%4];
@@ -979,10 +968,10 @@ function dirtPatch(rx,rz,x,z,rotation=0,y=.022,material=dirtMat){
  patch.scale.set(rx,1,rz);patch.rotation.y=rotation;patch.position.set(x,y+.014,z);
  patch.renderOrder=1;patch.receiveShadow=true;return patch;
 }
-const homeDirtMat=new THREE.MeshBasicMaterial({color:0xa67c50,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
-const homeDirtEdgeMat=new THREE.MeshBasicMaterial({color:0x9c7148,transparent:true,opacity:.45,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
-const baseDirtMat=new THREE.MeshBasicMaterial({color:0x84451f,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
-const baseDirtEdgeMat=new THREE.MeshBasicMaterial({color:0x84451f,transparent:true,opacity:.40,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
+const homeDirtMat=new THREE.MeshBasicMaterial({color:0xffe5cd,map:dirtTexture,polygonOffset:false,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
+const homeDirtEdgeMat=new THREE.MeshBasicMaterial({color:0x9c7148,transparent:true,opacity:.25,depthWrite:false,polygonOffset:false,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
+const baseDirtMat=new THREE.MeshBasicMaterial({color:0xffe5cd,map:dirtTexture,polygonOffset:false,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
+const baseDirtEdgeMat=new THREE.MeshBasicMaterial({color:0x84451f,transparent:true,opacity:.20,depthWrite:false,polygonOffset:false,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
 // 本壘淺沙色紅土圓（照大巨蛋實拍）。
 dirtPatch(4.15,3.85,0,.30,0,.019,homeDirtEdgeMat);
 dirtPatch(3.90,3.62,0,.30,0,.021,homeDirtMat);
@@ -992,7 +981,7 @@ dirtPatch(2.80,2.80,0,MOUND_Z,0,.020,homeDirtMat);
 const moundProfile=[[2.80,0],[2.38,.035],[1.88,.10],[1.38,.175],[.98,.232],[.64,.254],[0,.254]]
  .map(([r,h])=>new THREE.Vector2(r,h));
 const mound=mesh(new THREE.LatheGeometry(moundProfile,44),homeDirtMat);
-mound.scale.set(1.12,1,.82);mound.position.set(0,.012,MOUND_Z);
+mound.scale.set(1,1,1);mound.position.set(0,.012,MOUND_Z);
 mound.receiveShadow=true;mound.castShadow=true;
 const rubber=mesh(new THREE.BoxGeometry(.61,.028,.15),white);rubber.position.set(0,.272,MOUND_Z);
 // 一三壘紅土照實拍：沿壘線往本壘拉長的紅棕滑壘區，壘包在遠端；二壘往本壘拉長。
@@ -1010,7 +999,7 @@ function groundStripe(x1,z1,x2,z2,width,material,height=.035){
  o.receiveShadow=true;return o;
 }
 // 警戒跑道：外野牆腳下的橘紅帶，與界外區面材連成一圈。
-const warningTrackMat=new THREE.MeshLambertMaterial({map:foulSurfaceTexture,color:0xa79a90});
+const warningTrackMat=new THREE.MeshLambertMaterial({map:foulSurfaceTexture,color:0xf9d6ad});
 for(let i=1;i<OUTFIELD_PROFILE.length;i++){
  const [ax,az]=OUTFIELD_PROFILE[i-1],[bx,bz]=OUTFIELD_PROFILE[i];
  const mx=(ax+bx)/2,mz=(az+bz)/2,ml=Math.hypot(mx,mz),inward=2.0/ml;
@@ -1041,7 +1030,7 @@ for(const side of [-1,1]){
  }
  const [onDeckX,onDeckZ]=fieldPoint(14,9.5);
  const onDeck=mesh(new THREE.CircleGeometry(1.35,40),
-  new THREE.MeshLambertMaterial({color:0x3f7040}));
+  new THREE.MeshLambertMaterial({color:0x142b1a}));
  onDeck.rotation.x=-Math.PI/2;onDeck.position.set(onDeckX,.026,onDeckZ);
  const onDeckRing=mesh(new THREE.TorusGeometry(1.35,.035,6,48),
   new THREE.MeshBasicMaterial({color:0xe6e2d4,transparent:true,opacity:.85}));
@@ -1111,7 +1100,7 @@ wallDistanceSign('335',-POLE_AXIS,PLATE_HALF-POLE_AXIS,6.4);
 wallDistanceSign('335',POLE_AXIS,PLATE_HALF-POLE_AXIS,6.4);
 wallDistanceSign('375',-41,outfieldWallZ(-41),6.8);
 wallDistanceSign('375',41,outfieldWallZ(41),6.8);
-wallDistanceSign('400',0,-121.92,8.2);
+wallDistanceSign('400',0,PLATE_HALF-121.92,8.2);
 const foulPoles=[];
 for(const side of [-1,1]){
  const pole=mesh(new THREE.CylinderGeometry(.15,.15,23,12),yellow);
@@ -1130,13 +1119,13 @@ for(const side of [-1,1]){
 // B1 環繞全場；L2 環繞內外野但左右界外角落留缺口；L3 只在內野兩側
 // 加左右中兩條薄帶；L4／L5 只在內野與本壘後方，不繞到外野。
 // 角度 0° 為中外野、±45° 為標竿、±90° 為一／三壘側、180° 為本壘後方。
-const BOWL_RADIUS_TABLE=[[45,110],[55,80],[65,51],[75,41],[85,32],[95,27],[110,24],[130,22],[150,20.5],[180,19.2]];
+const BOWL_RADIUS_TABLE=[[45,POLE_DISTANCE+5],[55,80],[65,51],[75,41],[85,32],[95,27],[110,24],[130,22],[150,20.5],[180,19.2]];
 function bowlFrontRadius(absDegrees){
  if(absDegrees<=45)return wallRadiusAtAngle(absDegrees)+5;
  for(let i=1;i<BOWL_RADIUS_TABLE.length;i++){
   if(absDegrees<=BOWL_RADIUS_TABLE[i][0]){
    const a=BOWL_RADIUS_TABLE[i-1],b=BOWL_RADIUS_TABLE[i];
-   const t=(absDegrees-a[0])/(b[0]-a[0]),smooth=t*t*(3-2*t);
+   const t=(absDegrees-a[0])/(b[0]-a[0]),smooth=t;
    return a[1]+(b[1]-a[1])*smooth;
   }
  }
@@ -1150,12 +1139,12 @@ const valueAt=(value,absDegrees)=>typeof value==='function'?value(absDegrees):va
 const standTiers=[
  {name:'B1',ranges:[[-180,180]],offset:0,startY:1.0,rows:24,rowDepth:.84,rowRise:.40,density:.34,
   rowsAt:a=>a<45?12:a<70?Math.round(12+(a-45)/25*12):24},
- {name:'L2',ranges:[[-43,43],[-180,-52],[52,180]],offset:a=>a<45?10:8,startY:a=>a<45?8.2:10.5,
+ {name:'L2',ranges:[[-45,45],[-180,-45],[45,180]],offset:a=>a<45?10:8,startY:a=>a<45?8.2:10.5,
   rows:16,rowDepth:.84,rowRise:.43,density:.30},
- {name:'L3',ranges:[[-148,-58],[58,148],[-38,-18],[18,38]],offset:a=>a<45?24:17,
+ {name:'L3',ranges:[[-148,-51],[51,148],[-38,-18],[18,38]],offset:a=>a<45?24:17,
   startY:a=>a<45?18.2:16.8,rows:a=>a<45?3:5,rowDepth:.90,rowRise:.45,density:.24},
- {name:'L4',ranges:[[-180,-64],[64,180]],offset:21,startY:22.8,rows:11,rowDepth:.80,rowRise:.60,density:.28},
- {name:'L5',ranges:[[-180,-72],[72,180]],offset:27,startY:29.4,rows:16,rowDepth:.80,rowRise:.60,density:.26}
+ {name:'L4',ranges:[[-180,-54],[54,180]],offset:21,startY:22.8,rows:11,rowDepth:.80,rowRise:.60,density:.28},
+ {name:'L5',ranges:[[-180,-58],[58,180]],offset:27,startY:29.4,rows:16,rowDepth:.80,rowRise:.60,density:.26}
 ];
 const concreteColor=new THREE.Color(0x39434b),riserColor=new THREE.Color(0x252e35);
 const aisleColor=new THREE.Color(0x2e3438),fasciaColor=new THREE.Color(0x8b9296),railColor=new THREE.Color(0x1c2228);
@@ -1169,9 +1158,9 @@ function buildTierGeometry(tier){
   const mid=Math.abs((deg0+deg1)/2),r0=radiusAt(mid),y0=yAt(mid);
   const aislePhase=((mid%7.5)+7.5)%7.5;
   const shade=useAisles&&aislePhase<.65?aisleColor:color;
-  quad(
-   bowlPoint(deg0,r0,y0),bowlPoint(deg1,r0,y0),
-   bowlPoint(deg1,r0+depth,y0+rise),bowlPoint(deg0,r0+depth,y0+rise),shade);
+  const edge=d=>r0+bowlFrontRadius(Math.abs(d))-bowlFrontRadius(mid);
+  quad(bowlPoint(deg0,edge(deg0),y0),bowlPoint(deg1,edge(deg1),y0),
+   bowlPoint(deg1,edge(deg1)+depth,y0+rise),bowlPoint(deg0,edge(deg0)+depth,y0+rise),shade);
  }
  for(const [rangeStart,rangeEnd] of tier.ranges){
   const step=rangeEnd>rangeStart?1.25:-1.25;
@@ -1209,9 +1198,9 @@ for(const tier of standTiers)buildTierGeometry(tier);
  let vi=0;
  for(const sign of [-1,1]){
   const start=vi;
-  for(let d=43;d<=180;d+=2.5){
+  for(let d=43;d<=180;d+=.5){
    const deg=sign*d,front=bowlFrontRadius(d);
-   const width=5.5+2.5*Math.max(0,Math.min(1,(d-125)/55));
+   const width=4.4+3.1*Math.min(1,(d-43)/22)+1.8*Math.max(0,(d-125)/55);
    bandVerts.push(...bandPt(deg,front-width),...bandPt(deg,front+1.5));
    if(d>43){const v=vi-2;bandIdx.push(v,v+1,v+2,v+1,v+3,v+2)}
    vi+=2;
@@ -1219,8 +1208,9 @@ for(const tier of standTiers)buildTierGeometry(tier);
  }
  const bandGeo=new THREE.BufferGeometry();
  bandGeo.setAttribute('position',new THREE.Float32BufferAttribute(bandVerts,3));
+ bandGeo.setAttribute('uv',new THREE.Float32BufferAttribute(bandVerts.flatMap((p,i)=>i%3===1?[]:[p/300]),2));
  bandGeo.setIndex(bandIdx);bandGeo.computeVertexNormals();
- const bandMesh=mesh(bandGeo,new THREE.MeshLambertMaterial({map:foulSurfaceTexture,color:0xb59a8c,side:THREE.DoubleSide}));
+ const bandMesh=mesh(bandGeo,new THREE.MeshLambertMaterial({map:foulSurfaceTexture,color:0xf9d6ad,side:THREE.DoubleSide}));
  bandMesh.receiveShadow=true;bandMesh.frustumCulled=false;
 }
 
@@ -1259,17 +1249,21 @@ for(const [tierIndex,tier] of standTiers.entries()){
    for(let deg=rangeStart;deg<rangeEnd;){
     const absDeg=Math.abs(deg),rows=valueAt(tier.rowsAt||tier.rows,absDeg);
     const radius=bowlFrontRadius(absDeg)+valueAt(tier.offset,absDeg)+row*tier.rowDepth+.42;
-    const spacing=Math.min(1.6,Math.max(.58,radius*.016));
+    const spacing=Math.max(.57,radius*.005);
     const step=spacing/radius*180/Math.PI;
     const mid=deg+step/2,absMid=Math.abs(mid);
     deg+=step;
     if(row>=rows)continue;
     const aislePhase=((absMid%7.5)+7.5)%7.5;
     if(aislePhase<.55)continue;
+    if(!tierIndex){
+     const along=radius*Math.sin((absMid+45)*Math.PI/180),off=radius*Math.sin((absMid-45)*Math.PI/180);
+     if(along>9.4&&along<38.6&&off<23.5)continue;
+    }
     const y=valueAt(tier.startY,absMid)+row*tier.rowRise+.20;
     const [x,,z]=bowlPoint(mid,radius,y);
-    seatTransforms.push({x,y,z,deg:mid,seed:hash01(tierIndex*101+row,Math.round(mid*10))});
-    if(hash01(row*17+tierIndex,Math.round(mid*10),7)<tier.density*.48){
+    seatTransforms.push({x,y,z,eye:absMid<7.5,deg:mid,seed:hash01(tierIndex*101+row,Math.round(mid*10))});
+    if(absMid>=7.5&&hash01(row*17+tierIndex,Math.round(mid*10),7)<tier.density*1.52){
      audienceTransforms.push({x,y:y+.08,z,deg:mid,seed:hash01(row,Math.round(mid*10),tierIndex+3)});
     }
    }
@@ -1278,16 +1272,23 @@ for(const [tierIndex,tier] of standTiers.entries()){
 }
 const spectatorSeats=audienceTransforms;
 {
- const seats=new THREE.InstancedMesh(seatGeometry,new THREE.MeshLambertMaterial({color:0xb4b8b8}),seatTransforms.length);
+ let standSeat=seatGeometry;
+ if(Math.min(innerHeight,innerWidth)<650){
+  const g=new THREE.BufferGeometry();
+  const p=[-.26,0,-.23,.26,0,-.23,.26,0,.23,-.26,0,.23,-.26,.56,.24,.26,.56,.24];
+  g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  g.setIndex([0,2,1,0,3,2,3,4,5,3,5,2]);g.computeVertexNormals();standSeat=g;
+ }
+ const seats=new THREE.InstancedMesh(standSeat,new THREE.MeshLambertMaterial({color:0xb4b8b8,side:THREE.DoubleSide}),seatTransforms.length);
  const dummy=new THREE.Object3D();
  // 實拍座椅以淺灰／白色為主，黑色座椅散布交錯。
- const colors=[new THREE.Color(0x24282c),new THREE.Color(0xa9adae),new THREE.Color(0xd8d8d2)];
+ const eyeSeat=new THREE.Color(0x10161a);const colors=[new THREE.Color(0x24282c),new THREE.Color(0xa9adae),new THREE.Color(0xd8d8d2)];
  seatTransforms.forEach((seat,i)=>{
   dummy.position.set(seat.x,seat.y,seat.z);
   dummy.rotation.set(0,(180-seat.deg)*Math.PI/180,0);
   dummy.scale.set(1,1,1);dummy.updateMatrix();
   seats.setMatrixAt(i,dummy.matrix);
-  seats.setColorAt(i,colors[seat.seed<.18?0:seat.seed<.82?1:2]);
+  seats.setColorAt(i,seat.eye?eyeSeat:colors[seat.seed<.18?0:seat.seed<.82?1:2]);
  });
  seats.instanceMatrix.needsUpdate=true;
  if(seats.instanceColor)seats.instanceColor.needsUpdate=true;
@@ -1295,8 +1296,8 @@ const spectatorSeats=audienceTransforms;
 }
 // 觀眾：軀幹、頭與坐姿大腿三組 InstancedMesh，服裝與膚色有變化。
 {
- const bodyGeo=new THREE.CylinderGeometry(.205,.285,.66,6);
- const headGeo=new THREE.SphereGeometry(.165,7,5);
+ const bodyGeo=new THREE.CylinderGeometry(.205,.285,.66,5,1,true);
+ const headGeo=new THREE.SphereGeometry(.165,5,4);
  const thighGeo=new THREE.BoxGeometry(.42,.16,.48);
  const audienceMat=new THREE.MeshLambertMaterial({color:0x8f9598});
  const bodies=new THREE.InstancedMesh(bodyGeo,audienceMat,audienceTransforms.length);
@@ -1337,8 +1338,9 @@ function ribbonBand(ranges,radiusOffsetAt,yAt,height,texture,textureLength=26){
    const deg1=Math.min(rangeEnd,deg+1.5),mid=Math.abs((deg+deg1)/2);
    const radius=bowlFrontRadius(mid)+valueAt(radiusOffsetAt,mid);
    const y=valueAt(yAt,mid);
-   const a=bowlPoint(deg,radius,y),b=bowlPoint(deg1,radius,y);
-   const c=bowlPoint(deg1,radius,y+height),d=bowlPoint(deg,radius,y+height);
+   const edge=d=>radius+bowlFrontRadius(Math.abs(d))-bowlFrontRadius(mid);
+   const a=bowlPoint(deg,edge(deg),y),b=bowlPoint(deg1,edge(deg1),y);
+   const c=bowlPoint(deg1,edge(deg1),y+height),d=bowlPoint(deg,edge(deg),y+height);
    vertices.push(...a,...b,...c,...d);
    const segmentLength=Math.hypot(b[0]-a[0],b[2]-a[2]);
    uvs.push(distance/textureLength,0,(distance+segmentLength)/textureLength,0,
@@ -1357,14 +1359,14 @@ const ledTexture=surfaceMap(1024,64,c=>{
  c.fillStyle='#b9bec0';c.fillRect(0,0,1024,64);
  for(let i=0;i<2;i++){
   const x=i*512;
-  c.fillStyle=i?'#aeb4b6':'#c2c7c9';c.fillRect(x+4,5,504,54);
-  c.fillStyle='#3a4248';c.font='bold 32px sans-serif';c.textAlign='center';
+  c.fillStyle=i?'#133752':'#6b1d38';c.fillRect(x+4,5,504,54);
+  c.fillStyle='#eeeeed';c.font='bold 32px sans-serif';c.textAlign='center';
   c.fillText(i?'臺 北 大 巨 蛋':'TAIPEI DOME',x+256,44);
  }
 },1,1);
 ribbonBand([[-43,43]],9.82,7.35,1.05,ledTexture,30);
-ribbonBand([[-180,-52],[52,180]],7.82,9.65,1.15,ledTexture,30);
-ribbonBand([[-180,-64],[64,180]],20.82,21.55,1.0,ledTexture,34);
+ribbonBand([[-180,-45],[45,180]],7.82,9.65,1.15,ledTexture,30);
+ribbonBand([[-180,-54],[54,180]],20.82,21.55,1.0,ledTexture,34);
 const suiteTexture=surfaceMap(512,128,c=>{
  c.fillStyle='#141a22';c.fillRect(0,0,512,128);
  for(let i=0;i<8;i++){
@@ -1375,13 +1377,13 @@ const suiteTexture=surfaceMap(512,128,c=>{
  }
  c.fillStyle='#1fd39a';c.fillRect(478,10,26,10);
 },1,1);
-ribbonBand([[-148,-58],[58,148]],22.2,18.6,3.1,suiteTexture,18);
+ribbonBand([[-148,-51],[51,148]],22.2,18.6,3.1,suiteTexture,18);
 
 // 球員休息區：貼近界線、開口朝球場，含遮棚、板凳、欄杆、球棒架與替補球員。
 const dugouts=[];
 for(const side of [-1,1]){
  const group=new THREE.Group();
- const along=27,offset=23.0;
+ const along=24,offset=18.85;
  group.position.set(side*(along+offset)/Math.SQRT2,0,-(along-offset)/Math.SQRT2);
  group.rotation.y=side*Math.PI/4;scene.add(group);
  dugouts.push({side,group});
@@ -1404,9 +1406,15 @@ for(const side of [-1,1]){
  backWall.position.set(0,1.55,2.45);backWall.receiveShadow=true;
  part(.35,3.1,5.2,-14,1.55,0,0x1c262e);
  part(.35,3.1,5.2,14,1.55,0,0x1c262e);
- part(28.8,.18,5.2,0,3.02,.1,0x39434b);               // 遮棚
- part(28.8,.48,.25,0,2.72,-2.45,0x39434b);            // 前緣 fascia
- part(28.8,.09,.27,0,2.52,-2.45,0x8b9296);            // fascia 淺灰條
+ part(28.8,.18,6.9,0,3.02,.85,0x101923);               // 遮棚
+ part(28.8,.48,.25,0,2.72,-2.45,0x0b1d32);            // 前緣 fascia
+ part(28.8,.09,.27,0,2.52,-2.45,0x6e142b);            // fascia 淺灰條
+ for(let j=-13;j<=13;j+=2){
+  part(.042,.046,6.8,j,3.12,.85,0x111a23);
+  part(.08,.13,4.8,j,2.89,0,0x141d26);
+ }
+ const canopy=mesh(new THREE.PlaneGeometry(27.9,.43),new THREE.MeshBasicMaterial({map:ledTexture,side:THREE.DoubleSide}),group);
+ canopy.position.set(0,2.75,-2.59);canopy.rotation.y=Math.PI;
  part(20,.18,1.05,0,.62,1.35,0x6b4a34);               // 板凳
  part(20,.75,.16,0,1.05,1.92,0x7a5a40);
  const gapX=side*(14.5-24);                            // 靠本壘端出入口
@@ -1464,22 +1472,37 @@ for(let x=-18;x<18;x+=6){
  panel.rotation.y=-cx/55;
 }
 for(const side of [-1,1]){
- const along=30,offset=12.6;
+ const along=24,offset=15.95;
  const panel=mesh(new THREE.PlaneGeometry(25,3.8),netMaterial);
  panel.position.set(side*(along+offset)/Math.SQRT2,1.9,-(along-offset)/Math.SQRT2);
  panel.rotation.y=side*Math.PI/4;
- for(const endAlong of [18,42]){
+ for(const endAlong of [12,36]){
   const post=mesh(new THREE.CylinderGeometry(.06,.06,3.9,8),mat(0x39434a));
   post.position.set(side*(endAlong+offset)/Math.SQRT2,1.95,-(endAlong-offset)/Math.SQRT2);
  }
 }
 
-// 外野後方淺灰弧牆與主螢幕（30.72 × 17.28 m）；無獨立打者之眼，中外野座位直接在牆後。
-ribbonBand([[-52,52]],a=>24+Math.abs(a)*.08,12.8,13,surfaceMap(256,256,c=>{
- c.fillStyle='#a7adb0';c.fillRect(0,0,256,256);
- for(let x=0;x<256;x+=32){c.fillStyle=x%64?'#b2b8ba':'#9aa1a4';c.fillRect(x+2,2,28,252)}
- c.fillStyle='rgba(40,48,54,.35)';c.fillRect(0,238,256,18);
-},1,1),16);
+// Acoustic panels, dark center section and recessed upper concourse.
+const acoustic=surfaceMap(512,512,c=>{
+ c.fillStyle='#30373b';c.fillRect(0,0,512,512);
+ for(let x=0;x<512;x+=32)for(let y=0;y<512;y+=64){
+  c.fillStyle=['#777872','#797a75','#7c7d78','#82827f'][(x/32+y/64)%4];
+  c.fillRect(x+1,y+1,30,62);
+  c.fillStyle='rgba(24,32,37,.24)';for(let j=0;j<31;j++)c.fillRect(x+2,y+2*j,29,1);
+ }
+ c.fillStyle='#34393d';c.fillRect(0,0,512,10);c.fillRect(0,498,512,14);
+},1,1);
+const skirting=surfaceMap(256,128,c=>{
+ c.fillStyle='#0c2827';c.fillRect(0,0,256,128);
+ for(let i=0;i<256;i+=32){c.fillStyle='#081a1e';c.fillRect(i,0,2,128);c.fillStyle='#214040';c.fillRect(i+2,0,1,128)}
+ c.fillStyle='#2c4242';c.fillRect(0,1,256,4);
+},1,1);
+ribbonBand([[-180,-45],[45,180]],-.22,0,1.62,skirting,10);
+ribbonBand([[-55,55]],a=>Math.min(26,155-bowlFrontRadius(a)),14,29,acoustic,24);
+ribbonBand([[-180,-45],[45,180]],42,14,36,acoustic,34);
+ribbonBand([[-43,43]],23,15.3,3.2,suiteTexture,20);
+ribbonBand([[-180,-60],[60,180]],29,26.8,2.4,suiteTexture,20);
+ribbonBand([[-7.5,7.5]],-.16,3.5,1.3,surfaceMap(16,16,c=>{c.fillStyle='#11161a';c.fillRect(0,0,16,16)},1,1));
 const boardCanvas=document.createElement('canvas');boardCanvas.width=1024;boardCanvas.height=576;
 const boardCtx=boardCanvas.getContext('2d'),boardTexture=new THREE.CanvasTexture(boardCanvas);
 const scoreboardFrame=mesh(new THREE.BoxGeometry(31.6,18.1,.7),mat(0x151d26));
@@ -1498,7 +1521,7 @@ function sideScreen(side){
  c.fillStyle='#8f1424';c.fillRect(0,0,512,66);
  c.fillStyle='#ffffff';c.font='bold 34px sans-serif';c.textAlign='center';
  c.fillText('TAIPEI DOME',256,45);
- c.fillStyle='#f4f8fb';c.font='bold 72px sans-serif';c.fillText(side<0?'LEFT':'RIGHT',256,155);
+ c.fillStyle='#f4f8fb';c.font='bold 72px sans-serif';c.fillText('335 FT',256,155);
  c.fillStyle='#e8e4da';c.fillRect(36,205,440,46);
  c.fillStyle='#172635';c.font='bold 28px sans-serif';c.fillText('BASEBALL',256,238);
  const frame=mesh(new THREE.BoxGeometry(11.7,6.7,.55),mat(0x151d26));
@@ -1509,52 +1532,48 @@ function sideScreen(side){
 }
 sideScreen(-1);sideScreen(1);
 
-// 屋頂：橢圓穹頂最高點約 74.5 m，鋼構改為較細、較暗的放射／環向桁架，
-// 不再用密密麻麻的白線蜘蛛網蓋住整個畫面。
+// Roof shape and truss spacing are approximated from public views.
 const ROOF={rx:118,rz:128,cz:-38,base:30,height:44.5};
 const roof=mesh(new THREE.SphereGeometry(1,64,24,0,Math.PI*2,0,Math.PI/2),
- new THREE.MeshLambertMaterial({color:0x2f363d,side:THREE.BackSide}));
+ new THREE.MeshLambertMaterial({color:0x24292f,side:THREE.BackSide}));
 roof.scale.set(ROOF.rx,ROOF.height,ROOF.rz);roof.position.set(0,ROOF.base,ROOF.cz);
 function domeHeight(x,zRelative){
  const q=1-(x/ROOF.rx)**2-(zRelative/ROOF.rz)**2;
  return ROOF.base+ROOF.height*Math.sqrt(Math.max(0,q));
 }
-const roofBeamMat=new THREE.MeshBasicMaterial({color:0xc7d0d6,transparent:true,opacity:.66});
-for(const z of [-118,-105,-92,-79,-66,-52,-38,-23,-8,8,24,38,52]){
- const reach=ROOF.rx*Math.sqrt(Math.max(0,1-(z/ROOF.rz)**2))*.985,points=[];
- for(let i=0;i<=36;i++){
-  const x=-reach+2*reach*i/36;
-  points.push(new THREE.Vector3(x,domeHeight(x,z)-.35,ROOF.cz+z));
- }
- mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),42,.15,5,false),roofBeamMat);
-}
-for(const x of [-92,-78,-64,-50,-36,-18,0,18,36,50,64,78,92]){
- const reach=ROOF.rz*Math.sqrt(Math.max(0,1-(x/ROOF.rx)**2))*.985,points=[];
- for(let i=0;i<=36;i++){
-  const z=-reach+2*reach*i/36;
-  points.push(new THREE.Vector3(x,domeHeight(x,z)-.32,ROOF.cz+z));
- }
- mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),42,.13,5,false),roofBeamMat);
-}
+// Diagonal truss chords following the dome. Reuse one geometry for all steel tubes.
 {
- const braces=[];
- for(let ring=1;ring<=9;ring++){
-   const k=ring/10;
-  for(let i=0;i<72;i++){
-   const a=i*Math.PI/36,b=(i+1)*Math.PI/36;
-   const point=(angle,scale,drop=0)=>{
-    const x=ROOF.rx*scale*Math.sin(angle),z=ROOF.rz*scale*Math.cos(angle);
-    return [x,domeHeight(x,z)-.55-drop,ROOF.cz+z];
-   };
-   braces.push(...point(a,k),...point(b,k));
-   braces.push(...point(a,k,1.5),...point(b,k));
-   braces.push(...point(b,k,1.5),...point(a,k));
-  }
+ const bars=[],up=new THREE.Vector3(0,1,0);
+ const node=(i,j,depth)=>{
+  const x=(i+j)*4.65,z=(i-j)*4.65;
+  if((x/ROOF.rx)**2+(z/ROOF.rz)**2>.973)return null;
+  return new THREE.Vector3(x,domeHeight(x,z)-depth,ROOF.cz+z);
+ };
+ function rod(a,b,r,col){
+  if(!a||!b)return;
+  const d=b.clone().sub(a),len=d.length();
+  bars.push([new THREE.Matrix4().compose(a.clone().lerp(b,.5),new THREE.Quaternion().setFromUnitVectors(up,d.normalize()),new THREE.Vector3(r,len,r)),col]);
  }
- const geometry=new THREE.BufferGeometry();
- geometry.setAttribute('position',new THREE.Float32BufferAttribute(braces,3));
- scene.add(new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({color:0xaeb9c1,transparent:true,opacity:.40})));
+ for(let i=-20;i<21;i++)for(let j=-20;j<21;j++){
+  const a=node(i,j,.9),b=node(i+.5,j+.5,3.35);
+  if(!a)continue;
+  for(const [di,dj] of [[0,1],[1,0]]){
+   rod(a,node(i+di,j+dj,.9),.105,0x858d92);
+   rod(b,node(i+.5+di,j+.5+dj,3.35),.125,0xc2c7c9);
+  }
+  for(const [di,dj] of [[0,0],[0,1],[1,0],[1,1]])rod(b,node(i+di,j+dj,.9),.066,0xabb3b8);
+ }
+ function rim(a,r,h){return new THREE.Vector3(ROOF.rx*r*Math.sin(a),h,ROOF.cz+ROOF.rz*r*Math.cos(a))}
+ for(let i=0;i<144;i++){
+  const a=i*Math.PI/72,b=a+Math.PI/72,h=41+2.5*Math.cos(2*a),k=41+2.5*Math.cos(2*b);
+  for(const dy of [0,1.5])rod(rim(a,.84,h+dy),rim(b,.84,k+dy),.13,0x777f85);
+  rod(rim(a,.84,h),rim(b,.84,k+1.5),.08,0x8e9499);
+  rod(rim(a,.84,h),rim(a,.84,domeHeight(ROOF.rx*.84*Math.sin(a),ROOF.rz*.84*Math.cos(a))-.5),.07,0x929aa2);
+ }
+ const steel=new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,6,1,true),new THREE.MeshLambertMaterial(),bars.length);
+ bars.forEach(([matrix,color],i)=>{steel.setMatrixAt(i,matrix);steel.setColorAt(i,new THREE.Color(color))});scene.add(steel);
 }
+
 // 環場燈橋與中央喇叭簇。
 const floodTexture=surfaceMap(512,64,c=>{
  c.fillStyle='#1c242e';c.fillRect(0,0,512,64);
@@ -1563,17 +1582,23 @@ const floodTexture=surfaceMap(512,64,c=>{
  }
 },1,1);
 const floodMat=new THREE.MeshBasicMaterial({map:floodTexture,side:THREE.DoubleSide,toneMapped:false});
-for(let i=0;i<24;i++){
- const a=(i+.5)*Math.PI/12;
- const bank=mesh(new THREE.PlaneGeometry(15,1.3),floodMat);
- bank.position.set(104*Math.sin(a),40.5+2.5*Math.cos(2*a),ROOF.cz+112*Math.cos(a));
+const glowSheet=new THREE.MeshBasicMaterial({map:surfaceMap(128,32,c=>{
+ const g=c.createRadialGradient(64,16,0,64,16,64);g.addColorStop(0,'rgba(210,232,255,.58)');g.addColorStop(1,'rgba(192,224,255,0)');
+ c.scale(1,.25);c.translate(0,48);c.fillStyle=g;c.fillRect(0,-48,128,128)
+}),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+for(let i=0;i<36;i++){
+ const a=(i+.5)*Math.PI/18;
+ const bank=mesh(new THREE.PlaneGeometry(13.8,1.38),floodMat);
+ bank.position.set(98*Math.sin(a),41.65+2.5*Math.cos(2*a),ROOF.cz+106*Math.cos(a));
  bank.lookAt(0,0,-28);
+ const halo=mesh(new THREE.PlaneGeometry(18,3.5),glowSheet);
+ halo.position.copy(bank.position).lerp(new THREE.Vector3(0,0,-28),.006);halo.quaternion.copy(bank.quaternion);
 }
 for(const [x,z] of [[0,-72],[-42,-58],[42,-58]]){
  const speaker=mesh(new THREE.BoxGeometry(3.2,4.6,2.2),mat(0x151a20));
  speaker.position.set(x,48,z);speaker.rotation.x=.22;
- const cable=mesh(new THREE.CylinderGeometry(.035,.035,12,6),mat(0x59636c));
- cable.position.set(x,56,z);
+ const cable=mesh(new THREE.CylinderGeometry(.035,.035,domeHeight(x,z-ROOF.cz)-49,6),mat(0x59636c));
+ cable.position.set(x,(49+domeHeight(x,z-ROOF.cz))/2,z);
 }
 
 const PITCH_TYPE_NAMES=['四縫線','伸卡球','滑球','曲球','卡特球','指叉球'];
@@ -1707,8 +1732,8 @@ function character(primary,secondary,x,z,crouch=false){
  belt.scale.x=build;
  const buckle=mesh(new THREE.BoxGeometry(.072,.042,.018),mat(0xc9c4b4),g);
  buckle.position.set(0,y-.346,-.168);
- const shadow=mesh(new THREE.PlaneGeometry(1.05,.72),
-  new THREE.MeshBasicMaterial({map:contactShadow,transparent:true,depthWrite:false,opacity:.30}),g);
+ const shadow=mesh(new THREE.PlaneGeometry(1.35,.92),
+  new THREE.MeshBasicMaterial({map:contactShadow,transparent:true,depthWrite:false,opacity:.58}),g);
  shadow.rotation.x=-Math.PI/2;shadow.position.y=.045;shadow.userData.shadow=true;
  const arms=[],legs=[],shoes=[];
  for(const side of [-1,1]){
@@ -1766,13 +1791,13 @@ function applyBatterHand(hand){
 batter.group.rotation.y=-Math.PI/2;
 for(let i=0;i<2;i++){
  const s=i===0?-1:1;
- batter.legs[i].position.set(s*.21,.733,0);
- batter.legs[i].rotation.set(s*.20,0,s*.10);
+ batter.legs[i].position.set(s*.21,.782,0);
+ batter.legs[i].rotation.set(.23+s*.045,0,s*.10);
  if(batter.legs[i].userData.knee)batter.legs[i].userData.knee.rotation.x=-.36;
- batter.shoes[i].rotation.y=s*.10;
+ batter.shoes[i].rotation.x=.13-s*.045;batter.shoes[i].rotation.y=s*.10;
  batter.arms[i].visible=false; // 改用真正朝雙手彎曲的手臂
 }
-batter.group.position.y=-.045;
+batter.group.position.y=.035;
 batter.body.rotation.z=-.055;
 // 將頭、臉與頭盔組在同一個旋轉軸：肩膀朝本壘，眼睛朝投手。
 const batterHeadRig=new THREE.Group();batter.group.add(batterHeadRig);
@@ -1836,7 +1861,7 @@ function swingMotionAt(maxAngle,progress,isContact=false){
  if(t<.68)return maxAngle*(1-.07*ease((t-.52)/.16));
  return maxAngle*.93*(1-ease((t-.68)/.32))+(isContact?14:0)*ease((t-.68)/.32);
 }
-const glove=mesh(new THREE.SphereGeometry(.17,12,10),mat(0x774321),catcher.group);glove.position.set(-.25,.78,-.25);
+
 // 捕手的面罩、胸部護具及護脛，在半透明模式下也一起淡化。
 const chestGuard=mesh(new THREE.BoxGeometry(.44,.42,.14),mat(0x172635),catcher.group);chestGuard.position.set(0,.60,-.20);
 for(const s of [-1,1]){
@@ -1856,27 +1881,114 @@ function equipCap(player,color){
  const logo=mesh(new THREE.CircleGeometry(.038,16),mat(0xe8dfc8),player.group);
  logo.position.set(0,player.body.position.y+.675,-.178);logo.rotation.x=-.18;
 }
-function equipGlove(player,detailed=false){
- const leather=new THREE.MeshPhongMaterial({color:0x5d3a22,shininess:10,specular:0x1d1008});
- const g=mesh(new THREE.SphereGeometry(.155,16,12),leather,player.group);
- player.glove=g;g.scale.set(.88,.96,.44);g.position.set(.34,.78,-.28);g.castShadow=true;
- detailed=true; // 所有野手手套都有指套/口袋/網面，不再是光滑的蛋
- if(!detailed)return;
- const pocket=mesh(new THREE.TorusGeometry(.105,.018,8,24),mat(0x4c2d1d),g);
- pocket.position.z=-.105;pocket.scale.set(1,1.08,1);
- for(let i=-2;i<=2;i++){
-  const finger=mesh(new THREE.CylinderGeometry(.030,.036,.20,9),mat(i%2?0x7d4f30:0x8a5a36),g);
-  finger.position.set(i*.052,.145-Math.abs(i)*.012,-.035);
-  finger.rotation.z=-i*.16;finger.castShadow=true;
+// Palm and web are one vertex-coloured leather mesh. Local -Z faces the ball.
+const mittModels=new Map();
+function mittModel(type){
+ if(mittModels.has(type))return mittModels.get(type);
+ const pos=[],rgb=[],norm=[],v=(...a)=>new THREE.Vector3(...a);
+ const hide=type==='pitcher'?0x371e16:type==='outfield'?0x54240c:0x461d0a;
+ const edge=0xa15421,lace=0x301607,welt=0xdca266;
+ function add(geo,color){
+  const src=geo.index?geo.toNonIndexed():geo,c=new THREE.Color(color);
+  pos.push(...src.attributes.position.array);norm.push(...src.attributes.normal.array);
+  for(let i=0;i<src.attributes.position.count;i++)rgb.push(c.r,c.g,c.b);
+  src.dispose();geo.dispose();
  }
- const web=mesh(new THREE.PlaneGeometry(.17,.15,4,3),
-  new THREE.MeshBasicMaterial({color:0x3d2719,wireframe:true,side:THREE.DoubleSide}),g);
- web.position.set(-.105,.105,-.07);web.rotation.z=.25;
- const strap=mesh(new THREE.TorusGeometry(.085,.020,8,20),mat(0x4c2d1d),g);
- strap.position.set(0,-.145,.01);strap.rotation.x=Math.PI/2;
+ function pad(x,y,z,w,h,d,a,color){
+  add(new THREE.SphereGeometry(1,14,10).scale(w,h,d).rotateZ(a).translate(x,y,z),color)
+ }
+ function cord(points,r,color,n=8){
+  add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p=>v(...p))),n,r,5,false),color)
+ }
+ const wide=type==='catcher'||type==='first',long=type==='outfield'||type==='first';
+ // Parabolic leather bowl with raised heel.
+ const dish=new THREE.SphereGeometry(1,28,12,0,Math.PI*2,0,Math.PI/2).rotateX(Math.PI/2).scale(.127,.134,.080).translate(0,.045,-.072);
+ add(dish,hide);pad(0,-.025,-.012,.095,.060,.045,0,hide);
+ pad(0,-.055,.013,.083,.035,.039,0,lace);
+ for(let i=0;i<4;i++){
+  const x=.008+i*.034,y=.17-i*i*.004+(long?.024:0),s=(i-1)*.010;
+  const points=[[x*.79,-.012,-.027],[x,.077,-.034],[x+s,y-.029,-.074],[x+s,y,-.097]];
+  cord(points,wide?.030:.022,i%2?hide:0x63280f);
+  pad(x+s,y,-.097,wide?.030:.022,wide?.030:.022,wide?.030:.022,0,hide);
+  cord(points.map(([a,b,c])=>[a-.014,b,c-.017]),.0027,edge);
+  cord(points.map(([a,b,c])=>[a+.008,b,c+.021]),.0022,edge);
+  const r=wide?.03:.022;
+  // Rolled leather bindings follow the finger tips, with a leather cross-lace.
+  cord([[x-.014,.03,-.06],[x+s-r*.85,y-.018,-.105],[x+s-r*.68,y+r*.61,-.097-r*.55],[x+s,y+r*.96,-.098],[x+s+r*.71,y+r*.61,-.097-r*.55],[x+s+r*.86,y-.013,-.108]],.0038,edge,14);
+  cord([[x+s-.012,y-.04,-.09],[x+s-.009,y-.004,-.097-r],[x+s+.007,y+.005,-.097-r],[x+s+.013,y-.04,-.09]],.004,lace,8);
+  if(i>0)cord([[x+s-.049,y-.017,-.106],[x+s-.022,y-.012,-.113],[x+s,y-.023,-.10]],.004,lace,4);
+ }
+ const thumb=[[-.053,-.04,-.028],[-.107,.022,-.064],[-.133,.094,-.114]];
+ cord(thumb,wide?.043:.033,hide);
+ pad(-.133,.094,-.114,wide?.043:.033,wide?.043:.033,wide?.043:.033,0,hide);
+ cord([[-.09,.013,-.101],[-.147,.075,-.14],[-.163,.113,-.13],[-.137,.133,-.126],[-.111,.114,-.141],[-.10,.085,-.139]],.005,edge,14);
+ for(let i=0;i<4;i++){
+  const y=.025+i*.022;
+  cord([[-.159,y,-.095],[-.135,y+.008,-.112-y*.45],[-.108,y+.013,-.11-y*.38]],.0045,lace,6)
+ }
+ cord(thumb.map(([x,y,z])=>[x,y,z-.032]),.004,edge);
+ if(wide||type==='pitcher')pad(-.069,.10,-.078,.063,.079,.014,.65,hide);
+ for(let i=0;i<3;i++){
+  const y=.035+i*.039;
+  const p=[[-.132,y,-.099],[-.075,y+.034,-.065],[.001,y+.061,-.096]];
+  cord(p,.012,hide);cord(p.map(([x,y,z])=>[x,y+.009,z-.008]),.0025,edge);
+ }
+ for(const x of [-.094,-.051])cord([[x,.05,-.076],[x,.107,-.091],[x,.16+x*.38,-.09]],.011,hide);
+ const arc=(u,r,z)=>[Math.sin(u)*r,.045-Math.cos(u)*r,z];
+ const ring=Array.from({length:19},(_,i)=>arc((i-9)*.233,.12,-.076));
+ cord(ring,wide?.029:.017,hide,24);
+ cord(ring.map(([x,y,z])=>[x,y,z-(wide?.029:.017)]),.003,edge,24);
+ for(let i=-10;i<=10;i++){
+  const t=i*.19;
+  cord([arc(t,.104,-.077),arc(t+.07,.122,wide?-.11:-.098),arc(t+.12,.14,-.074)],.0038,lace,4);
+  cord([arc(t,.096,-.053),arc(t+.05,.096,-.053),arc(t+.118,.096,-.053)],.0015,welt,3);
+ }
+ const geo=new THREE.BufferGeometry();
+ for(const [key,arr] of Object.entries({position:pos,normal:norm,color:rgb}))geo.setAttribute(key,new THREE.Float32BufferAttribute(arr,3));
+ mittModels.set(type,geo);return geo;
 }
+function equipGlove(f,type){
+ const arm=f.arms[type==='pitcher'?0:1],{palm,elbow}=arm.userData;
+ f.mittArm=arm;palm.visible=false;
+ const holder=f.mittHolder=new THREE.Group();elbow.add(holder);holder.position.copy(palm.position);
+ f.glove=mesh(mittModel(type),new THREE.MeshPhongMaterial({vertexColors:true,side:THREE.DoubleSide,shininess:12,specular:0x23140c}),holder);
+ f.glove.position.set(0,.061,-.032);f.glove.castShadow=true;
+ f.mittTilt=0;syncMitt(f);
+}
+function syncMitt(f){
+ f.mittHolder.quaternion.copy(f.mittArm.quaternion).multiply(f.mittArm.userData.elbow.quaternion).invert();
+ f.mittHolder.rotateX(f.mittTilt);
+}
+function syncMitts(){for(const f of [pitcher,catcher,...fielders])syncMitt(f)}
+// Solve the two equal-length arm links for the pocket, in torso coordinates.
+function reachPocket(f,point,tilt=0){
+ const arm=f.mittArm,axis=new THREE.Vector3(1,0,0);
+ const delta=point.clone().sub(arm.position).sub(new THREE.Vector3(0,.121,-.115).applyAxisAngle(axis,tilt));
+ const bend=2*Math.acos(THREE.MathUtils.clamp(delta.length()/.61,.001,1));
+ arm.quaternion.setFromUnitVectors(new THREE.Vector3(0,-1,0),delta.normalize());
+ arm.rotateX(-bend/2);arm.userData.elbow.rotation.set(bend,0,0);
+ f.mittTilt=tilt;syncMitt(f);
+}
+function setReceiver(f,pt){
+ f.group.updateWorldMatrix(true,false);
+ reachPocket(f,f.group.worldToLocal(pt.clone()));
+}
+function crouchForBall(f,pt,t){
+ const a=f.mittArm.position;
+ f.mittTilt=-Math.PI*.86*t;
+ const height=Math.min(0,pt.y-a.y+.63);
+ const stand=new THREE.Vector3(a.x,0,-.24).applyAxisAngle(firstUp,f.group.rotation.y);
+ f.group.position.lerp(new THREE.Vector3(pt.x-stand.x,height,pt.z-stand.z),t);
+ f.legs.forEach((leg,i)=>{
+  const bend=Math.acos(clamp(1+f.group.position.y/.666,0,1));
+  leg.rotation.set(bend,0,i?.18:-.18);leg.userData.knee.rotation.x=-2*bend;f.shoes[i].rotation.x=bend;
+ });
+ f.group.updateWorldMatrix(true,false);
+ reachPocket(f,f.group.worldToLocal(pt.clone()),f.mittTilt);
+}
+
 pitcher.group.rotation.y=Math.PI;equipCap(pitcher,0x273b4c);equipCap(catcher,0x182b3b);
-equipGlove(pitcher);pitcher.glove.position.set(0,.86,-.34);pitcher.glove.scale.set(1.18,1.08,.5);pitcher.glove.material.color.setHex(0x54331e);pitcher.glove.rotation.x=-.35;
+equipGlove(pitcher,'pitcher');equipGlove(catcher,'catcher');reachPocket(catcher,new THREE.Vector3(.07,.8,-.53));
 // 捕手不用背號：拿掉球衣貼圖（號碼在手臂與軀幹上重複出現、半透明時特別擋視線），改素色。
 catcher.group.traverse(node=>{
  if(!node.material)return;
@@ -1920,7 +2032,7 @@ const fielderPositions=[
 ];
 const fielders=fielderPositions.map(({role,x,z},index)=>{
  const p=character(0xece9df,0xd9d9d2,x,z);p.group.userData.role=role;
- p.group.rotation.y=Math.PI;equipCap(p,0x273c50);equipGlove(p,index===0);
+ p.group.rotation.y=Math.PI;equipCap(p,0x273c50);equipGlove(p,index===0?'first':index>=4?'outfield':'infield');
  p.arms[0].rotation.z=-.18;p.arms[1].rotation.z=.18;
  p.legs[0].rotation.x=-.08;p.legs[1].rotation.x=.08;
  return p;
@@ -2075,7 +2187,7 @@ function equipFace(player){
  mouth.position.set(0,y-.105,-.132);faceParts.push(mouth);
  faceParts.forEach(part=>{part.userData.face=true;part.castShadow=false});
 }
-[pitcher,catcher,...baseUmpires,...runnerPool].forEach(equipFace);
+[pitcher,catcher,...baseUmpires,...runnerPool,...fielders].forEach(equipFace);
 // 候打區的下一棒是一名真正獨立的人物；保送／三振時從界外側走進打擊區。
 const incomingBatter=character(0xb9a165,0x35414a,-4.5,2.9);
 incomingBatter.group.rotation.y=-Math.PI/2;
@@ -2101,7 +2213,7 @@ function placeFirstRunner(metres){
  r.group.rotation.y=Math.atan2(pos.x,pos.z-MOUND_Z);
 }
 function setDefense(){
- pitcher.group.rotation.y=Math.PI;pitcher.group.position.set(0,.235,MOUND_Z);
+ reachPocket(catcher,new THREE.Vector3(.07,.8,-.48));pitcher.group.rotation.y=Math.PI;pitcher.group.position.set(0,.235,MOUND_Z);
  pitcher.body.rotation.y=0;
  pitcher.legs.forEach(leg=>{leg.rotation.x=0;if(leg.userData.knee)leg.userData.knee.rotation.x=-.08});
  pitcher.arms[0].rotation.set(.38,0,.20);pitcher.arms[1].rotation.set(.42,0,-.20);
@@ -2115,16 +2227,16 @@ function setDefense(){
   const {x,z}=fielderPositions[i];
   f.group.position.set(x,0,z);
   f.group.rotation.y=i===0&&alignment.hold?Math.atan2(x,z-MOUND_Z):Math.PI;
-  f.group.position.y=-.045;f.body.rotation.x=.10;
+  f.group.position.y=.024;f.body.rotation.x=.10;
   if(i>=4){f.group.rotation.x=0;f.arms[1].rotation.z=.18}
   f.legs.forEach((leg,legIndex)=>{
    leg.rotation.set(.30,0,legIndex?.17:-.17);
    if(leg.userData.knee)leg.userData.knee.rotation.x=-.52;
    f.shoes[legIndex].rotation.x=.22;
   });
-  f.arms[0].rotation.x=-.34;f.arms[1].rotation.x=-.58;
+  f.arms[0].rotation.x=.34;f.arms[1].rotation.x=-.58;
   f.arms[0].userData.elbow.rotation.x=.55;f.arms[1].userData.elbow.rotation.x=.42;
-  if(f.glove)f.glove.position.set(.17,.70,-.37);
+  f.mittTilt=-.18;f.arms[1].rotation.set(.35,0,.13);f.arms[1].userData.elbow.rotation.set(.42,0,0);
  }
  resetFirstPose();
  baseUmpires.forEach((u,i)=>{const {x,z}=baseUmpirePositions[i];u.group.position.set(x,0,z)});
@@ -2261,18 +2373,18 @@ function animatePeopleIdle(time){
  fielders.forEach((f,i)=>{
   if(i===0&&alignment.hold)return;
   const bounce=Math.sin(time*2.35+i*1.63);
-  f.group.position.y=-.045+.010*bounce;
+  f.group.position.y=.024+.010*bounce;
   f.body.rotation.x=.10+.012*bounce;
-  f.arms[0].rotation.x=-.34+.035*bounce;
+  f.arms[0].rotation.x=.34+.035*bounce;
   f.arms[1].rotation.x=-.58+.045*Math.sin(time*2.35+i*1.63+.5);
   f.arms[0].userData.elbow.rotation.x=.55;
   f.arms[1].userData.elbow.rotation.x=.42;
-  if(f.glove)f.glove.position.set(.17,.70+.012*bounce,-.37);
+  f.arms[1].rotation.x=.33+.036*bounce;f.mittTilt=-.18;
  });
  pitcher.body.rotation.y=Math.sin(time*1.15)*.035;
  pitcher.arms[0].rotation.x=.38+Math.sin(time*1.15)*.02;
  pitcher.arms[1].rotation.x=.42-Math.sin(time*1.15)*.02;
- pitcher.arms.forEach(arm=>arm.userData.elbow.rotation.x=.55);
+ pitcher.arms.forEach(arm=>arm.userData.elbow.rotation.x=.55);reachPocket(pitcher,new THREE.Vector3(0,1.32,-.42));
  batter.body.position.y=batter.bodyBaseY+Math.sin(time*1.7)*.006;
  catcher.group.position.y=Math.sin(time*1.9)*.008;
  baseUmpires.forEach((ump,i)=>{
@@ -2648,7 +2760,7 @@ function firstCatchPose(p,time){
  const recoil=easeSignal((time-arrival)/.24);
  const reach=stretch*(1-.36*recoil);
  const step=.07+.32*stretch,low=.035+.11*stretch;
- const arm=.40+.28*reach,drop=.32-.21*reach;
+ const arm=.40+.265*reach,drop=.32-.21*reach;
  const origin=new THREE.Vector3(.18,-low,-step).applyAxisAngle(firstUp,yaw).add(new THREE.Vector3(bag.x,0,bag.z));
  // 一壘手錨定腳留在壘包界內側，把界外側半邊留給跑者踩，避免踩到腳。
  origin.x-=.15;origin.z-=.15;
@@ -2658,21 +2770,12 @@ function firstCatchPose(p,time){
 }
 const firstUp=new THREE.Vector3(0,1,0);
 const firstMan=fielders[0],firstShadow=firstMan.group.children.find(o=>o.userData.shadow);
-// 掌心凹槽、指套和皮革邊緣，手套開口朝向傳球。
-{
- const mitt=firstMan.glove;mitt.scale.set(.93,.97,.52);mitt.material=mat(0x673c24);
- for(let i=-2;i<=2;i++){
-  const finger=mesh(new THREE.SphereGeometry(.052,10,8),mat(0x99542c),mitt);
-  finger.position.set(i*.048,.095-.012*i*i,-.047);
-  finger.scale.set(.57,1.63,1);finger.rotation.z=-i*.19;
- }
- const rim=mesh(new THREE.TorusGeometry(.116,.013,7,24),mat(0xc18b54),mitt);rim.position.z=-.098;
-}
+
 function resetFirstPose(){
- const f=firstMan;firstShadow.position.y=.049;f.glove.rotation.set(0,0,0);
+ const f=firstMan;firstShadow.position.y=.049;f.mittTilt=0;
  f.arms.forEach((a,i)=>{a.rotation.set(0,0,i?.18:-.18);a.userData.elbow.rotation.x=.22});
  f.legs.forEach((l,i)=>{l.rotation.set(0,0,i?.075:-.075);f.shoes[i].parent.rotation.x=0;f.shoes[i].rotation.x=0});
- f.glove.position.set(.17,.70,-.37);
+ f.arms[1].rotation.x=.36;
 }
 function receiveFirst(p,time){
  const f=firstMan,pose=firstCatchPose(p,time),start=p.coverStarts.find(c=>c.index===0);
@@ -2692,13 +2795,8 @@ function receiveFirst(p,time){
   f.shoes[i].parent.rotation.x=-2*bend*ready;
   f.shoes[i].rotation.x=-(l.rotation.x-2*bend*ready)*ready;
  });
- const elbow=Math.acos(clamp((arm*arm+drop*drop-.31*.31-.388*.388)/(2*.31*.388),-1,1));
- const shoulder=Math.atan2(arm,drop)-Math.atan2(.388*Math.sin(elbow),.31+.388*Math.cos(elbow));
- f.arms[1].rotation.set(shoulder*ready,0,.18*(1-ready));
- f.arms[1].userData.elbow.rotation.x=lerp(.22,elbow,ready);
  f.arms[0].rotation.set(.38*ready,0,-.18);f.arms[0].userData.elbow.rotation.x=.93*ready+.22;
- f.glove.position.set(.17,.70,-.37).lerp(pocket,ready);
- f.glove.rotation.set(-.2*stretch,0,-.22*ready);
+ reachPocket(f,new THREE.Vector3(.19,.79,-.39).lerp(pocket,ready));
 }
 // 外野手的手套與球共用同一個掌心座標。實況與慢動作都用同一套關節姿勢。
 function outfieldPocket(f,shoulder,bend){
@@ -2707,11 +2805,8 @@ function outfieldPocket(f,shoulder,bend){
  elbow.rotation.set(bend,0,0);
  arm.updateMatrix();elbow.updateMatrix();palm.updateMatrix();
  const hand=new THREE.Vector3().applyMatrix4(palm.matrix).applyMatrix4(elbow.matrix).applyMatrix4(arm.matrix);
- f.glove.position.copy(hand);
- f.glove.position.y+=.061;
- f.glove.position.z-=.032;
- // 球心貼在手套正面、略低於指套，球皮仍看得見。
- return f.glove.position.clone().add(new THREE.Vector3(0,.060,-.083));
+ f.mittTilt=0;syncMitt(f);
+ return hand.add(new THREE.Vector3(0,.121,-.115));
 }
 function prepareOutfieldCatch(p,f){
  const front=p.catchVariant==='drop-front';
@@ -2771,7 +2866,7 @@ function battedBallAt(play,t){
  if(play.kind==='base'||play.kind==='double'){
   const seconds=t*play.duration,fielding=play.fieldingTime||1.05,pickupEnd=fielding+.15;
   if(seconds<=fielding){const u=clamp(seconds/fielding,0,1);return new THREE.Vector3(lerp(0,play.endX,u),groundBallHeight(seconds),lerp(0,play.endZ,u))}
-  if(seconds<=pickupEnd)return new THREE.Vector3(play.endX,lerp(.10,.96,(seconds-fielding)/.15),play.endZ);
+  if(seconds<=pickupEnd)return new THREE.Vector3(play.endX,lerp(groundBallHeight(fielding),.96,(seconds-fielding)/.15),play.endZ);
   // 球離開處理滾地球的野手，朝「接球野手的手套」飛去，不再落到壘包地面。
   const target=play.kind==='double'?BASE_POSITIONS[1]:BASE_POSITIONS[play.baseIndex];
   const atFirst=play.kind==='base'&&play.baseIndex===0;
@@ -2935,7 +3030,7 @@ function beginBattedBall(){
 }
 const fieldReplayActors=[...fielders,...runnerPool,...baseUmpires,pitcher,catcher,batter];
 function captureReplayActor(actor){
- const g=actor.group;return{glove:actor.glove?.position.toArray(),position:[g.position.x,g.position.y,g.position.z],rotation:[g.rotation.x,g.rotation.y,g.rotation.z],visible:g.visible,
+ const g=actor.group;return{tilt:actor.mittTilt??0,bends:actor.arms.map(a=>a.userData.elbow.rotation.x),knees:actor.legs.map(l=>l.userData.knee.rotation.x),position:[g.position.x,g.position.y,g.position.z],rotation:[g.rotation.x,g.rotation.y,g.rotation.z],visible:g.visible,
   legs:actor.legs.map(l=>[l.rotation.x,l.rotation.y,l.rotation.z]),arms:actor.arms.map(a=>[a.rotation.x,a.rotation.y,a.rotation.z])};
 }
 function captureFieldReplayFrame(){
@@ -2955,7 +3050,10 @@ function showRecordedFieldReplayFrame(progress,angle=0){
  const lo=Math.max(0,hi-1),a=frames[lo],b=frames[hi],mix=hi===lo?0:clamp((time-a.time)/(b.time-a.time),0,1);
  applyReplayVector(ball.position,a.ball,b.ball,mix);ball.visible=true;
  fieldReplayActors.forEach((actor,i)=>{
-  const from=a.actors[i],to=b.actors[i];actor.group.visible=from.visible;if(from.glove)applyReplayVector(actor.glove.position,from.glove,to.glove,mix);
+  const from=a.actors[i],to=b.actors[i];actor.group.visible=from.visible;
+  actor.mittTilt=lerp(from.tilt,to.tilt,mix);
+  actor.arms.forEach((arm,k)=>arm.userData.elbow.rotation.x=lerp(from.bends[k],to.bends[k],mix));
+  actor.legs.forEach((leg,k)=>leg.userData.knee.rotation.x=lerp(from.knees[k],to.knees[k],mix));
   applyReplayVector(actor.group.position,from.position,to.position,mix);
   for(let axis=0;axis<3;axis++){
    let delta=to.rotation[axis]-from.rotation[axis];
@@ -2969,7 +3067,14 @@ function showRecordedFieldReplayFrame(progress,angle=0){
   receiveFirst(fieldPlay,time);
   ball.position.copy(battedBallAt(fieldPlay,progress));
  }
- // 第一台：原判實況；第二台：壘線斜側；第三台：壘包／跑者腳邊低角度。
+ if(['base','double'].includes(fieldPlay.kind)){
+  ball.position.copy(battedBallAt(fieldPlay,progress));
+  if(time>=fieldPlay.fieldingTime-.000001&&time<=fieldPlay.fieldingTime+.15)crouchForBall(fielders[fieldPlay.fielderIndex],ball.position,1);
+  const dp=fieldPlay.kind==='double',arrival=dp?fieldPlay.secondThrowArrival:fieldPlay.throwArrival;
+  if(time>=arrival-.00001&&(!dp||time<=arrival+.16))
+   for(const cover of fieldPlay.coverStarts)if(cover.index!==0)setReceiver(fielders[cover.index],ball.position);
+ }
+ syncMitts();
  // 這三台相機觀察的是「同一組每幀記錄的物件」：沒有重新擲骰或重新模擬結果。
  if(angle===0&&['base','double'].includes(fieldPlay.kind)){
   const base=BASE_POSITIONS[fieldPlay.kind==='double'?0:fieldPlay.baseIndex];
@@ -3374,9 +3479,10 @@ function startRetrievePlay(){
  const throwDist=Math.hypot(receiver.group.position.x-ballStart.x,receiver.group.position.z-ballStart.z);
  const throwTime=clamp(throwDist/27,.5,1.0);
  const pickup=clampInsideField(ballStart.x,ballStart.z);
- retrievePlay={chaser,receiver,ballStart,pickup,
+ receiver.group.rotation.y=Math.atan2(receiver.group.position.x-pickup.x,receiver.group.position.z-pickup.z);
+ receiver.group.updateWorldMatrix(true,false);retrievePlay={chaser,receiver,ballStart,pickup,
   chaserStart:{x:chaser.group.position.x,z:chaser.group.position.z},
-  target:{x:receiver.group.position.x,y:1.02,z:receiver.group.position.z},
+  target:receiver.group.localToWorld(new THREE.Vector3(.18,1.05,-.52)),
   runTime,pickTime:.28,throwTime,total:runTime+.28+throwTime+.25};
  state='field-retrieve';elapsed=0;ball.visible=true;
  $('hint').textContent='界內球繼續進行 · 野手撿球回傳內野，教練之後再決定挑戰';
@@ -3459,19 +3565,21 @@ function animateRetrievePlay(seconds){
   const u=seconds/r.runTime;
   runTo(chaser,lerp(r.chaserStart.x,r.pickup.x,u),lerp(r.chaserStart.z,r.pickup.z,u));
   ball.position.copy(ballStart);
+  if(u>.7)crouchForBall(chaser,ball.position,easeSignal((u-.7)/.3));
  }else if(seconds<r.runTime+r.pickTime){
   const u=(seconds-r.runTime)/r.pickTime;
   settlePlayer(chaser);chaser.arms[1].rotation.x=lerp(-.45,-1.15,u);
-  ball.position.set(lerp(ballStart.x,r.pickup.x,u),lerp(ballStart.y,.95,u),lerp(ballStart.z,r.pickup.z,u));
+  ball.position.set(lerp(ballStart.x,r.pickup.x,u),lerp(ballStart.y,.95,u),lerp(ballStart.z,r.pickup.z,u));crouchForBall(chaser,ball.position,1);
  }else if(seconds<r.runTime+r.pickTime+r.throwTime){
   const u=(seconds-r.runTime-r.pickTime)/r.throwTime;
-  chaser.arms[1].rotation.x=lerp(-1.15,1.9,easeSignal(u));
+  chaser.mittTilt=0;chaser.arms[1].rotation.set(.55,0,.2);chaser.arms[0].rotation.x=lerp(2.45,.6,easeSignal(u));
   receiver.arms[0].rotation.x=-1.0;
   ball.position.set(lerp(r.pickup.x,r.target.x,u),lerp(.95,r.target.y,u)+Math.sin(Math.PI*u)*Math.min(3.2,Math.hypot(r.target.x-r.pickup.x,r.target.z-r.pickup.z)*.09),lerp(r.pickup.z,r.target.z,u));
  }else{
   ball.position.set(r.target.x,r.target.y,r.target.z);
   settlePlayer(chaser);
  }
+ setReceiver(receiver,r.target);
  fieldCamera.lookAt(ball.position.x,Math.max(.7,ball.position.y),ball.position.z);
  return seconds>=r.total;
 }
@@ -3810,14 +3918,15 @@ function showAbsArrow(){
  }
  const dx=pitch.x-ex,dy=pitch.y-ey,len=Math.hypot(dx,dy)||.001,ux=dx/len,uy=dy/len;
  const bx=pitch.x-ux*BALL_RADIUS,by=pitch.y-uy*BALL_RADIUS;
- const gap=Math.hypot(bx-ex,by-ey),drawLen=Math.max(gap,.045);
+ const gap=Math.max(0,len-BALL_RADIUS),drawLen=gap*.86;
+ if(gap<.001){absArrow.visible=false;return}
  const mx=(ex+bx)/2,my=(ey+by)/2,ang=Math.atan2(uy,ux);
  const shaft=absArrow.getObjectByName('shaft');absArrow.getObjectByName('headB').visible=false;
- shaft.scale.set(1,drawLen,1);shaft.position.set(mx,my,-.035);shaft.rotation.z=ang-Math.PI/2;
+ const headWidth=Math.min(.42,gap/.024);shaft.scale.set(headWidth,drawLen,headWidth);shaft.position.set(mx,my,0);shaft.rotation.z=ang-Math.PI/2;
  const headA=absArrow.getObjectByName('headA'),headB=absArrow.getObjectByName('headB');
- const headScale=clamp(gap/.06,.6,1),headLen=.024*headScale;
+ const headScale=Math.min(.42,gap*.4/.024),headLen=.024*headScale;
  headA.scale.set(headScale,headScale,headScale);headB.visible=false;
- headA.position.set(ex+ux*headLen/2,ey+uy*headLen/2,-.035);headA.rotation.z=ang+Math.PI/2;
+ headA.position.set(ex+ux*(headLen/2+gap*.07),ey+uy*(headLen/2+gap*.07),0);headA.rotation.z=ang+Math.PI/2;
  absArrow.visible=true;
 }
 const touchGlow=(()=>{
@@ -3967,8 +4076,8 @@ function animate(time){requestAnimationFrame(animate);const dt=lastTime?Math.min
   if(elapsed<pre){const num=3-Math.min(2,Math.floor(elapsed/pre*3));$('pitchCountdown').textContent=String(num);ball.visible=false}
   else{$('pitchCountdown').classList.add('hidden');zone.visible=edges.visible=false;ball.visible=true}
   ball.position.copy(pathAt(pitch,pitch.contact?t*(-MOUND_Z-.35)/(1.35-MOUND_Z-.35):t));pitcher.arms[1].rotation.x=t<.35?lerp(.42,-1.15,easeSignal(t/.35)):t<.62?lerp(-1.15,2.75,easeSignal((t-.35)/.27)):lerp(2.75,1.15,easeSignal((t-.62)/.38));
-pitcher.arms[1].userData.elbow.rotation.x=t<.35?.9:t<.62?lerp(.9,.15,easeSignal((t-.35)/.27)):.35;
-pitcher.legs[0].rotation.x=Math.sin(t*Math.PI)*.65;catcher.arms[0].rotation.x=-.3;glove.position.x=lerp(-.25,pitch.x,t);glove.position.y=lerp(.78,pitch.y,t);
+reachPocket(pitcher,new THREE.Vector3(-.26*t,1.32-.32*t,-.42-.23*Math.sin(t*Math.PI)));pitcher.arms[1].userData.elbow.rotation.x=t<.35?.9:t<.62?lerp(.9,.15,easeSignal((t-.35)/.27)):.35;
+pitcher.legs[0].rotation.x=Math.sin(t*Math.PI)*.65;catcher.arms[0].rotation.x=-.3;reachPocket(catcher,new THREE.Vector3(lerp(.07,pitch.x,t),lerp(.78,pitch.y,t),-.42));
   if(pitch.contact){const u=clamp((t-.20)/.78,0,1);setBatterSwing(swingMotionAt(pitch.swingAngle,u,true))}
   if(t>=1){if(pitch.contact)beginBattedBall();else{playGlovePop(pitch.speedMph);state='waiting';ball.visible=false;$('calls').classList.remove('hidden');$('hint').textContent='請判決剛才這顆球是好球還是壞球'}}}
  else if(state==='batted'){
@@ -4005,19 +4114,36 @@ pitcher.legs[0].rotation.x=Math.sin(t*Math.PI)*.65;catcher.arms[0].rotation.x=-.
    f.group.position.set(lerp(fieldPlay.fielderStart.x,fieldPlay.endX,e),0,lerp(fieldPlay.fielderStart.z,fieldPlay.endZ,e));
    f.legs[0].rotation.x=Math.sin(e*Math.PI*8)*.25;f.legs[1].rotation.x=-f.legs[0].rotation.x;
    f.arms[0].rotation.x=e>.82?-.9*clamp((e-.82)/.18,0,1):0;
+   const dtField=elapsed-fieldPlay.fieldingTime;
+   if(dtField>-.35&&dtField<.32){
+    const grab=easeSignal((dtField+.35)/.35)*(1-easeSignal((dtField-.15)/.17));
+    const spot=dtField<0?new THREE.Vector3(fieldPlay.endX,groundBallHeight(fieldPlay.fieldingTime),fieldPlay.endZ):battedBallAt(fieldPlay,Math.min(elapsed,fieldPlay.fieldingTime+.15)/fieldPlay.duration);
+    crouchForBall(f,spot,grab);
+   }else if(dtField>=.32){f.mittTilt=0;f.arms[1].rotation.set(.42,0,.16);f.arms[1].userData.elbow.rotation.x=.5}
    for(const cover of fieldPlay.coverStarts){
     if(cover.index===0){receiveFirst(fieldPlay,elapsed);continue}
     const receiver=fielders[cover.index],base=BASE_POSITIONS[fieldPlay.kind==='double'?1:fieldPlay.baseIndex];
     const arrival=fieldPlay.kind==='double'?fieldPlay.secondThrowArrival:fieldPlay.throwArrival;
     const read=.10;
     const step=clamp((elapsed-read)/Math.max(.5,arrival-.24-read),0,1),ease=step*step*(3-2*step);
-    const stand=fieldPlay.baseIndex===2?{x:base.x+.44,z:base.z+.44}:fieldPlay.baseIndex===1?{x:base.x,z:base.z-.52}:{x:base.x+.06,z:base.z};
+    const stand=fieldPlay.tagPlay?{x:base.x+.50,z:base.z+.37}:{x:base.x+.03,z:base.z+.20};
     receiver.group.position.set(lerp(cover.x,stand.x,ease),0,lerp(cover.z,stand.z,ease));
     receiver.legs[0].rotation.x=step<1?Math.sin(step*Math.PI*9)*.23:0;receiver.legs[1].rotation.x=-receiver.legs[0].rotation.x;
     receiver.arms[0].rotation.x=elapsed>=arrival-.35?-1.0:0;
-    if(fieldPlay.tagPlay&&elapsed>=arrival){
-     receiver.group.updateWorldMatrix(true,false);receiver.glove.position.copy(receiver.group.worldToLocal(ball.position.clone()));
-     receiver.arms[0].rotation.x=-1+easeSignal((elapsed-arrival)/.16)*.72;
+    if(elapsed>=arrival-.35){
+     const pt=battedBallAt(fieldPlay,clamp(elapsed,arrival,arrival+(fieldPlay.kind==='double'?.16:fieldPlay.duration))/fieldPlay.duration);
+     const turn=Math.atan2(stand.x-pt.x,stand.z-pt.z)+.54-cover.yaw;
+     receiver.group.rotation.y=cover.yaw+Math.atan2(Math.sin(turn),Math.cos(turn))*easeSignal((elapsed-arrival+.35)/.27);
+     if(fieldPlay.tagPlay){
+      const u=easeSignal((elapsed-arrival)/.16);
+      receiver.group.position.y=-.36*u;
+      const bend=Math.acos(1+receiver.group.position.y/.74);
+      receiver.legs.forEach((leg,i)=>{leg.rotation.set(bend,0,i?.20:-.2);leg.userData.knee.rotation.x=-2*bend;receiver.shoes[i].rotation.x=bend});
+     }
+     if(fieldPlay.kind==='double'&&elapsed>arrival+.16){
+      receiver.arms[1].rotation.set(.75,0,.12);receiver.arms[1].userData.elbow.rotation.x=.76;
+      receiver.arms[0].rotation.x=lerp(2.6,.48,easeSignal((elapsed-arrival-.16)/.32));
+     }else setReceiver(receiver,pt);
     }
    }
   }
@@ -4038,8 +4164,7 @@ pitcher.legs[0].rotation.x=Math.sin(t*Math.PI)*.65;catcher.arms[0].rotation.x=-.
    }
    if(Math.hypot(chaseX-chaser.group.position.x,chaseZ-chaser.group.position.z)>.03)runTo(chaser,chaseX,chaseZ);
    else settlePlayer(chaser);
-   chaser.arms[1].rotation.x=elapsed>(fieldPlay.landingTime||9)-.25?-.95:-.45;
-   if(chaser.glove)chaser.glove.position.set(.17,elapsed>(fieldPlay.landingTime||9)-.25?.42:.72,-.42);
+   chaser.arms[1].rotation.x=elapsed>(fieldPlay.landingTime||9)-.25?.88:.45;chaser.mittTilt=-.75;
    const corner=fielders[fieldPlay.side>0?0:3],cornerStart=fieldPlay.fielderStarts[fieldPlay.side>0?0:3];
    const backup={x:lerp(cornerStart.x,landing.x,.26)-fieldPlay.side*2.4,z:lerp(cornerStart.z,landing.z,.26)+1.4};
    const backupTravel=clamp(Math.max(0,elapsed-.45)/1.5,0,1);
@@ -4134,7 +4259,11 @@ pitcher.legs[0].rotation.x=Math.sin(t*Math.PI)*.65;catcher.arms[0].rotation.x=-.
   if(u>=1)revealVerdict();
  }
  else if(state==='verdict'){elapsed+=dt;if(elapsed>=1.65)finishReplay()}
- animateRunners(dt);animatePeopleIdle(time/1000);spinBall(dt);updateBallShadowAndDust(dt);updateBallTrail();
+ animateRunners(dt);animatePeopleIdle(time/1000);spinBall(dt);updateBallShadowAndDust(dt);updateBallTrail();syncMitts();
+ for(const f of [...fielders,batter,catcher]){
+  const shadow=f.group.children.find(o=>o.userData.shadow);
+  if(shadow)shadow.position.y=.049-Math.min(0,f.group.position.y);
+ }
  if(state==='field-split-review')renderSplitReview();
  else renderer.render(scene,activeCamera);
  updateOutfieldBallDot();
