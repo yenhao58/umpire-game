@@ -2171,7 +2171,7 @@ function queueRunnerAdvance(runner,fromBase,toBase,fromContact=false){
  runner.group.visible=true;
 }
 // 壘上跑者從目前壘包依序繞過後續壘包回到本壘，不能直接沿直線倒跑得分。
-// fromBase=0/1/2 分別表示一、二、三壘；打者全壘打時已在擊球動畫中踏上一壘。
+// fromBase=0/1/2 分別表示一、二、三壘；尚未起跑的打者從 -1 開始。
 function queueRunnerScore(runner,fromBase,fromContact=false){
  const remaining=BASE_POSITIONS.slice(fromBase+1).map(base=>({x:base.x,z:base.z}));
  remaining.push({x:0,z:0});
@@ -2197,11 +2197,12 @@ function updateHomerCamera(move,a,b,leg){
  const length=Math.hypot(b.x-a.x,b.z-a.z)||1;
  const dx=(b.x-a.x)/length,dz=(b.z-a.z)/length;
  const shots=[
+  {along:3.8,side:4.5,height:2.4,label:'打者跑向一壘'},
   {along:3.8,side:4.5,height:2.4,label:'打者繞過二壘'},
   {along:1.6,side:5.8,height:2.0,label:'打者繞過三壘'},
   {along:2.0,side:4.8,height:2.1,label:'打者跑回本壘'}
  ];
- const shot=shots[Math.min(leg,shots.length-1)];
+ const shot=shots[Math.min((move.nextBag??1)+leg,shots.length-1)];
  if($('homerShot').textContent!==shot.label)$('homerShot').textContent=shot.label;
  homerCamera.position.set(pos.x+dx*shot.along-dz*shot.side,shot.height,pos.z+dz*shot.along+dx*shot.side);
  homerCamera.aspect=innerWidth/innerHeight;homerCamera.updateProjectionMatrix();
@@ -2209,9 +2210,9 @@ function updateHomerCamera(move,a,b,leg){
  activeCamera=homerCamera;
 }
 function showResultWhenRunnersScore(){
- if(runnerMoves.some(move=>move.score)){
+ if(runnerMoves.some(move=>move.score||move.hitRoute)){
   scoringModalPending=true;$('modal').classList.add('hidden');
-  $('hint').textContent=homerRunnerMove?'全壘打 · 跑者繞壘中':'⚾ 跑者正在依序繞壘、踩回本壘…';
+  $('hint').textContent=homerRunnerMove?'全壘打 · 跑者繞壘中':'⚾ 跑者正在進壘…';
  }else $('modal').classList.remove('hidden');
 }
 // 人物的臉與鞋尖朝向局部 -Z，移動與轉身共用同一段實際位移。
@@ -2296,7 +2297,7 @@ function animateRunners(dt){
   }
   const a=m.path[leg],b=m.path[leg+1];
   // 多壘跑動維持線性速度，不在每個壘包忽然停頓；單壘保送仍採自然加減速。
-  const e=count===1?fraction*fraction*(3-2*fraction):fraction;
+  const e=count===1&&!m.hitRoute?fraction*fraction*(3-2*fraction):fraction;
   runTo(m.runner,lerp(a.x,b.x,e),lerp(a.z,b.z,e));
   if(m===homerRunnerMove&&t<1){
 
@@ -3030,7 +3031,8 @@ function showFieldJudge(){
 }
 function addBattingRun(){if(halfInning%2===1)awayRuns++;else homeRuns++}
 function advanceHitRunners(hitBases,play=fieldPlay){
- settleContactRunners(play,true,hitBases);
+ if(play.hitRoutes)finishHitRoutes(play);
+ else settleContactRunners(play,true,hitBases);
  if(hitBases>=4)fieldHomers++;else fieldHits++;
 }
 function settleContactRunners(play,batterSafe,hitBases=1){
@@ -3057,11 +3059,11 @@ function settleContactRunners(play,batterSafe,hitBases=1){
   }
  }
  if(!batterSafe||outs>=3){contactRunner.group.visible=false;return}
- if(hitBases>=4){queueRunnerScore(contactRunner,0,true);return}
+ if(hitBases>=4){queueRunnerScore(contactRunner,-1,true);return}
  const toBase=Math.max(0,hitBases-1);
  if(bases[toBase])throw Error('打者與原跑者壘包衝突');
  bases[toBase]=contactRunner;
- if(hitBases>1)queueRunnerAdvance(contactRunner,0,toBase,true);
+ if(hitBases>1)queueRunnerAdvance(contactRunner,-1,toBase,true);
  else if(play.kind==='base'&&play.baseIndex===0){
   // 已全速跑過一壘的打者安全上壘時，沿界外方向減速後回到一壘包。
   queueRunnerMove(contactRunner,BASE_POSITIONS[0]);
@@ -3078,6 +3080,21 @@ function resolveFieldOutcome(call=fieldPlay.truth){
    p.hitBases=call==='HOME RUN'?4:p.flyCaught?0:2;
   }
   p.runnerPlans=planContactRunners(p);
+  // 未挑戰而保留原判時，依正式判決調整目的壘，保留已完成的進度。
+  if(isAirPlay(p)&&!p.flyCaught&&call!=='FOUL'){
+   const previous=p.hitRoutes;
+   p.hitRoutes=makeHitRoutes(p);
+   for(const r of p.hitRoutes){
+    const old=previous?.find(o=>o.runner===r.runner);
+    if(old){
+     r.leg=Math.min(old.leg,r.path.length-1);
+     r.position=r.leg===r.path.length-1?r.path[r.leg]:old.position;
+    }else{
+     const pos=r.runner.group.position;
+     r.position={x:pos.x,z:pos.z};
+    }
+   }
+  }
  }
  let label;
  if(p.kind==='double'){
@@ -3339,34 +3356,65 @@ function startRetrievePlay(){
  state='field-retrieve';elapsed=0;ball.visible=true;
  $('hint').textContent='界內球繼續進行 · 野手撿球回傳內野，教練之後再決定挑戰';
 }
+// 打者從 -1（本壘）出發，0、1、2、3 依序是一、二、三壘與得分。
+function makeHitRoutes(play){
+ const routes=[];
+ function add(runner,start,goal,origin){
+  const path=[{x:origin.x,z:origin.z}];
+  for(let i=start+1;i<=goal;i++)path.push(BASE_POSITIONS[i]||{x:0,z:0});
+  routes.push({runner,start,goal,path,leg:0,position:path[0]});
+ }
+ for(const p of play.runnerPlans){
+  add(p.runner,p.start,p.goal,p.start===0&&play.firstLead?play.firstLead:BASE_POSITIONS[p.start]);
+ }
+ add(contactRunner,-1,play.hitBases-1,{x:batterHomeX(),z:0});
+ return routes;
+}
 function advanceRunnersDuringHit(totalSeconds){
  const play=fieldPlay;
- if(!play||play.flyCaught||(play.kind==='line'&&play.truth==='FOUL'))return;
- if(!['line','fence'].includes(play.kind))return;
- const hitBases=play.hitBases||1;
- if(contactRunner&&hitBases<4){
-  const totalTime=play.runnerArrival+Math.max(0,hitBases-1)*2.3;
-  positionContactRunner(contactRunner,hitBases-1,clamp(totalSeconds/totalTime,0,.985));
- }
- for(const plan of play.runnerPlans||[]){
-  if(plan.goal<=plan.start)continue;
-  const checkpoints=[];
-  for(let i=plan.start+1;i<=Math.min(plan.goal,2);i++)checkpoints.push(BASE_POSITIONS[i]);
-  if(plan.goal>=3)checkpoints.push({x:0,z:0});
-  if(!checkpoints.length)continue;
-  const start=plan.start===0&&play.firstLead?play.firstLead:BASE_POSITIONS[plan.start];
-  const path=[start,...checkpoints];
-  const legs=path.slice(1).map((pt,i)=>Math.hypot(pt.x-path[i].x,pt.z-path[i].z));
-  const totalDist=legs.reduce((a,b)=>a+b,0);
-  let remain=clamp(totalSeconds/2.3*BASE_DISTANCE,0,totalDist*.985);
-  for(let i=0;i<legs.length;i++){
-   if(remain<=legs[i]||i===legs.length-1){
-    const u=legs[i]?clamp(remain/legs[i],0,1):1;
-    runTo(plan.runner,lerp(path[i].x,path[i+1].x,u),lerp(path[i].z,path[i+1].z,u));
+ if(!play||play.flyCaught||!isAirPlay(play)||play.truth==='FOUL')return;
+ const routes=play.hitRoutes??=makeHitRoutes(play);
+ // 共用擊球時鐘，離壘的跑者保有領先距離。回傳和主審觀察期間也持續跑。
+ const pace=play.hitBases===4?4.7:3.9;
+ for(const r of routes){
+  const {path,runner}=r;
+  let remaining=totalSeconds*BASE_DISTANCE/pace;
+  let i=0;
+  while(i+1<path.length){
+   const a=path[i],b=path[i+1],length=Math.hypot(b.x-a.x,b.z-a.z);
+   if(remaining<length){
+    const u=remaining/length;
+    r.position={x:lerp(a.x,b.x,u),z:lerp(a.z,b.z,u)};
     break;
    }
-   remain-=legs[i];
+   remaining-=length;i++;
   }
+  if(i===path.length-1)r.position=path[i];
+  if(i!==r.leg||i<path.length-1)runTo(runner,r.position.x,r.position.z);
+  r.leg=i;
+  if(i===path.length-1){
+   settlePlayer(runner);
+   if(r.goal===3)runner.group.visible=false;
+  }
+ }
+}
+// 重播可能倒帶，結算只接續實況最後的位置與尚未踩過的壘包。
+function finishHitRoutes(play){
+ bases.fill(null);runnerMoves=[];runnerMotionElapsed=0;
+ for(const r of play.hitRoutes){
+  const {runner,position,goal,leg}=r,score=goal===3;
+  runner.group.position.set(position.x,0,position.z);
+  if(!score)bases[goal]=runner;
+  const path=[position,...r.path.slice(leg+1)];
+  runner.group.visible=!score||path.length>1;
+  if(path.length===1){
+   settlePlayer(runner);
+   if(score)addBattingRun();
+   continue;
+  }
+  const move={runner,path,score,retire:score,scored:false,hitRoute:true,nextBag:r.start+leg+1};
+  giveMoveRealDistanceTiming(move);
+  runnerMoves.push(move);
  }
 }
 function animateRetrievePlay(seconds){
@@ -3870,6 +3918,7 @@ pitcher.legs[0].rotation.x=Math.sin(t*Math.PI)*.65;catcher.arms[0].rotation.x=-.
    fieldPlay.bounceSoundIndex++;
   }
   if(umpireRole==='plate'&&fieldPlay.ended){
+   advanceRunnersDuringHit(elapsed);
    if(observePlay(fieldPlay,elapsed))showFieldJudge();
   }else{
   if(umpireRole==='first'&&['base','double'].includes(fieldPlay.kind)){
