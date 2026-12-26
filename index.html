@@ -2285,10 +2285,21 @@ function animateRunners(dt){
  if(!runnerMoves.length)return;
  runnerMotionElapsed+=dt;let allDone=true;
  for(const m of runnerMoves){
-  const t=Math.min(1,runnerMotionElapsed/m.duration),count=m.path.length-1;
+  // 轉壘時保留踩壘這一幀，不能因低幀率從壘包前直接切到下一段。
+  let moveTime=runnerMotionElapsed;
+  if(m.hitRoute){
+   const j=m.nextSegment??0;
+   const end=(m.segmentStart??0)+m.segmentDurations[j];
+   moveTime=Math.min((m.moveTime??0)+dt,end);
+   m.moveTime=moveTime;
+   if(moveTime>=end&&j+1<m.segmentDurations.length){
+    m.nextSegment=j+1;m.segmentStart=end;
+   }
+  }
+  const t=Math.min(1,moveTime/m.duration),count=m.path.length-1;
   let distance=t*count,leg=Math.min(count-1,Math.floor(distance)),fraction=t>=1?1:distance-leg;
   if(m.segmentDurations){
-   let remaining=Math.min(runnerMotionElapsed,m.duration);
+   let remaining=Math.min(moveTime,m.duration);
    for(let i=0;i<m.segmentDurations.length;i++){
     leg=i;const segment=m.segmentDurations[i];
     if(remaining<=segment||i===m.segmentDurations.length-1){fraction=clamp(remaining/segment,0,1);break}
@@ -3378,7 +3389,11 @@ function advanceRunnersDuringHit(totalSeconds){
  const pace=play.hitBases===4?4.7:3.9;
  for(const r of routes){
   const {path,runner}=r;
-  let remaining=totalSeconds*BASE_DISTANCE/pace;
+  // 僅在跨過轉角的那一幀截到壘心。下一幀仍以正常步幅接續。
+  const dt=Math.max(0,totalSeconds-(r.lastTime??0));
+  r.lastTime=Math.max(r.lastTime??0,totalSeconds);
+  let remaining=(r.distance??0)+dt*BASE_DISTANCE/pace;
+  r.distance=remaining;
   let i=0;
   while(i+1<path.length){
    const a=path[i],b=path[i+1],length=Math.hypot(b.x-a.x,b.z-a.z);
@@ -3388,6 +3403,11 @@ function advanceRunnersDuringHit(totalSeconds){
     break;
    }
    remaining-=length;i++;
+   if(i>r.leg){
+    r.distance-=remaining;
+    r.position=b;
+    break;
+   }
   }
   if(i===path.length-1)r.position=path[i];
   if(i!==r.leg||i<path.length-1)runTo(runner,r.position.x,r.position.z);
