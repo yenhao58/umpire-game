@@ -1180,21 +1180,33 @@ function bowlFrontRadius(absDegrees){
    return a[1]+(b[1]-a[1])*smooth;
   }
  }
- return 19;
+ return 18.3;
 }
 function bowlPoint(degrees,radius,y){
- const a=degrees*Math.PI/180;
- return [radius*Math.sin(a),y,-radius*Math.cos(a)];
+ const d=Math.abs(degrees),a=degrees*Math.PI/180;
+ if(d<=49)return [radius*Math.sin(a),y,-radius*Math.cos(a)];
+ const front=bowlFrontRadius(d),depth=radius-front;
+ const k=Math.min(1,(d-49)/30),blend=k*k*(3-2*k);
+ const normal=130+Math.max(0,d-105)*2/3;
+ const b=a+Math.sign(degrees)*(normal-d)*blend*Math.PI/180;
+ return [front*Math.sin(a)+depth*Math.sin(b),y,-front*Math.cos(a)-depth*Math.cos(b)];
+}
+
+// Unit directions and seat pitch measured on the actual edge of a row.
+function rowFrame(d,depth){
+ const at=a=>bowlPoint(a,bowlFrontRadius(Math.abs(a))+depth,0);
+ const l=at(d-.025),r=at(d+.025),dx=r[0]-l[0],dz=r[2]-l[2];
+ return {bearing:Math.atan2(dz,dx)*180/Math.PI,rate:Math.max(.15,Math.hypot(dx,dz)/.05)};
 }
 const valueAt=(value,absDegrees)=>typeof value==='function'?value(absDegrees):value;
 const standTiers=[
- {name:'B1',ranges:[[-180,180]],offset:0,startY:a=>a<45?3.68:1.4,rows:24,rowDepth:.84,rowRise:a=>.38-.048*Math.min(1,Math.max(0,(a-45)/17)),density:.33,
+ {name:'B1',ranges:[[-180,180]],offset:0,startY:a=>a<45?3.68:1.4,rows:24,rowDepth:.84,rowRise:a=>.38-.10*Math.min(1,Math.max(0,(a-45)/17)),density:.33,
   rowsAt:a=>a<45?11:a<62?Math.round(11+(a-45)/17*13):24},
- {name:'L2',ranges:[[-34,34],[-180,-43],[43,180]],offset:a=>a<36?8.4:17,startY:a=>a<36?9.65:12.65,
+ {name:'L2',ranges:[[-34,34],[-180,-43],[43,180]],offset:a=>a<36?8.4:16.2,startY:a=>a<36?9.65:12.65,
   rows:18,rowDepth:.84,rowRise:.44,density:.28},
- {name:'L3',ranges:[[-155,-68],[68,155]],offset:25.5,startY:20.6,rows:4,rowDepth:.86,rowRise:.48,density:.22},
- {name:'L4',ranges:[[-180,-75],[75,180]],offset:28.5,startY:25.4,rows:11,rowDepth:.80,rowRise:.60,density:.29},
- {name:'L5',ranges:[[-180,-82],[82,180]],offset:34.5,startY:32.6,rows:15,rowDepth:.80,rowRise:.61,density:.25}
+ {name:'L3',ranges:[[-155,-71],[71,155]],offset:25.5,startY:20.6,rows:4,rowDepth:.86,rowRise:.48,density:.22},
+ {name:'L4',ranges:[[-180,-71],[71,180]],offset:28.5,startY:25.4,rows:11,rowDepth:.80,rowRise:.60,density:.29},
+ {name:'L5',ranges:[[-180,-76],[76,180]],offset:34.5,startY:32.6,rows:15,rowDepth:.80,rowRise:.61,density:.25}
 ];
 const concreteColor=new THREE.Color(0x39434b),riserColor=new THREE.Color(0x252e35);
 const aisleColor=new THREE.Color(0x777571),fasciaColor=new THREE.Color(0x8b9296),railColor=new THREE.Color(0x1c2228);
@@ -1213,7 +1225,7 @@ function buildTierGeometry(tier){
    bowlPoint(deg1,edge(deg1)+depth,y0+rise),bowlPoint(deg0,edge(deg0)+depth,y0+rise),shade);
  }
  for(const [rangeStart,rangeEnd] of tier.ranges){
-  const step=rangeEnd>rangeStart?1.25:-1.25;
+  const step=rangeEnd>rangeStart?0.5:-0.5;
   for(let deg=rangeStart;step>0?deg<rangeEnd:deg>rangeEnd;deg+=step){
    const deg1=step>0?Math.min(rangeEnd,deg+step):Math.max(rangeEnd,deg+step);
    const mid=Math.abs((deg+deg1)/2);
@@ -1224,11 +1236,31 @@ function buildTierGeometry(tier){
    if(tier.name!=='B1'){
     band(deg,deg1,()=>front,()=>startY-1.14,12,3.85,railColor);
     band(deg,deg1,()=>front,()=>startY-1.17,1.6,0,riserColor);
+    if(tier.name==='L2'&&mid>=51){
+     // Recessed structural beam, drip edge and rail above the advertising ribbon.
+     band(deg,deg1,()=>front-.22,()=>startY-1.56,0,.29,fasciaColor);
+     band(deg,deg1,()=>front-.22,()=>startY-1.56,1.45,0,railColor);
+     band(deg,deg1,()=>front+.94,()=>startY-1.83,0,.32,riserColor);
+     band(deg,deg1,()=>front+.94,()=>startY-1.83,5.9,0,railColor);
+     for(const h of [.61,.85])band(deg,deg1,()=>front-.08,()=>startY+h,0,.045,railColor);
+    }
    }
-   band(deg,deg1,()=>front-.06,()=>Math.max(.15,startY-1.18),0,1.62,fasciaColor);
+   band(deg,deg1,()=>front-.06,()=>Math.max(.15,startY-1.18),0,1.62,tier.name==='L3'?riserColor:fasciaColor);
    band(deg,deg1,()=>front-.08,()=>startY+.44,0,.10,railColor);
    for(let row=0;row<rows;row++){
     const r=front+row*tier.rowDepth,y=startY+row*valueAt(tier.rowRise,mid);
+    const landing=Math.floor(rows*.58);
+    const tunnel=(tier.name==='B1'&&mid>=53||tier.name==='L2'&&mid>49||tier.name==='L5')&&
+      Math.abs(mid-15*Math.round(mid/15))*rowFrame(mid,front-bowlFrontRadius(mid)+landing*tier.rowDepth).rate<1.09;
+    if(tunnel&&row>=landing-(tier.name==="B1"?3:0)&&row<landing+(tier.name==="B1"?4:5)){
+     if(tier.name==="B1"){
+      const delta=row-landing,level=startY+landing*valueAt(tier.rowRise,mid);
+      const z=front+row*tier.rowDepth,h=level-1.12-.17*Math.min(delta+2,3);
+      band(deg,deg1,()=>z,()=>h,tier.rowDepth,0,aisleColor);
+      band(deg,deg1,()=>z,()=>h,0,delta===-3?.18:.17,riserColor);
+     }else if(row===landing)band(deg,deg1,()=>front+row*tier.rowDepth,()=>startY+row*valueAt(tier.rowRise,mid),tier.rowDepth*5,0,railColor);
+     continue;
+    }
     band(deg,deg1,()=>r,()=>y,tier.rowDepth,0,concreteColor,true);
     if(row<rows-1)band(deg,deg1,()=>r+tier.rowDepth,()=>y,0,valueAt(tier.rowRise,mid),riserColor,true);
    }
@@ -1292,10 +1324,27 @@ function mergedBoxGeometry(parts){
  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
  return geometry;
 }
-const seatGeometry=mergedBoxGeometry([
- {size:[.52,.09,.46],position:[0,0,0]},
- {size:[.52,.54,.09],position:[0,.29,.245]},
-]);
+const seatGeometry=(()=>{
+ const g=new THREE.BufferGeometry(),verts=[],idx=[];
+ const mobile=Math.min(innerHeight,innerWidth)<650;
+ const profile=mobile?[[-.2,.03,.21],[.16,0,.237],[.26,.51,.203]]:
+  [[-.23,.048,.20],[-.14,.005,.238],[.145,0,.235],[.20,.10,.216],[.225,.435,.23],[.24,.54,.181]];
+ const count=mobile?3:5;
+ profile.forEach(([z,y,width],j)=>{
+  for(let k=0;k<count;k++){
+   const u=2*k/(count-1)-1,e=u*u;
+   verts.push(u*width,y+(j===profile.length-1?-.046:.022)*e,z-e*(j>=2?.062:0));
+   const v=j*count+k;
+   if(k&&j)idx.push(v-count-1,v-1,v,v-count-1,v,v-count);
+  }
+ });
+ if(!mobile){
+  const k=verts.length/3;
+  verts.push(-.09,-.34,.02,.09,-.34,.02,.09,.02,.04,-.09,.02,.04,0,-.34,-.08,0,-.34,.12,0,.02,.12,0,.02,-.08);
+  for(const n of [k,k+4])idx.push(n,n+1,n+2,n,n+2,n+3);
+ }
+ g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setIndex(idx);g.computeVertexNormals();return g;
+})();
 const seatTransforms=[],audienceTransforms=[];
 const hash01=(a,b,c=0)=>{
  let n=Math.imul(a*374761393+b*668265263+c*2246822519,1274126177);
@@ -1311,25 +1360,24 @@ for(const [tierIndex,tier] of standTiers.entries()){
     const absDeg=Math.abs(deg),rows=valueAt(tier.rowsAt||tier.rows,absDeg);
     const radius=bowlFrontRadius(absDeg)+valueAt(tier.offset,absDeg)+row*tier.rowDepth+.42;
     const spacing=Math.max(.57,radius*.005);
-    // Space seats along the tangent of the stand, including the straight foul-line sections.
-    const slope=absDeg<45?0:(bowlFrontRadius(Math.min(180,absDeg+.1))-bowlFrontRadius(absDeg-.1))*900/Math.PI;
-    const step=spacing/Math.hypot(radius,slope)*180/Math.PI;
+    const frame=rowFrame(deg,radius-bowlFrontRadius(absDeg));
+    const step=Math.min(rangeEnd-deg,spacing/frame.rate);
     const mid=deg+step/2,absMid=Math.abs(mid);
     deg+=step;
     if(row>=rows)continue;
     const aislePhase=((absMid%7.5)+7.5)%7.5;
     const phase=Math.abs(absMid-Math.round(absMid/7.5)*7.5);
     const portal=Math.floor(rows*.58);
-    if(phase*radius<30 || ((tierIndex===1||tierIndex===0&&absMid>49||tierIndex===4)&&row>=portal-1&&row<portal+6&&Math.abs(absMid-Math.round(absMid/15)*15)*radius<86))continue;
+    if(phase*frame.rate<.58 || ((tierIndex===1||tierIndex===0&&absMid>49||tierIndex===4)&&row>=portal-(tierIndex===0?3:1)&&row<portal+(tierIndex===0?4:6)&&Math.abs(absMid-Math.round(absMid/15)*15)*frame.rate<1.42))continue;
     if(!tierIndex){
      const along=radius*Math.sin((absMid+45)*Math.PI/180),off=radius*Math.sin((absMid-45)*Math.PI/180);
      if(along>6.5&&along<41.5&&off<20.8&&row<4)continue;
     }
-    const y=valueAt(tier.startY,absMid)+row*valueAt(tier.rowRise,absMid)+.20;
+    const y=valueAt(tier.startY,absMid)+row*valueAt(tier.rowRise,absMid)+.34;
     const [x,,z]=bowlPoint(mid,radius+bowlFrontRadius(absMid)-bowlFrontRadius(absDeg),y);
-    seatTransforms.push({x,y,z,eye:absMid<6.3,deg:mid-Math.atan2(Math.sign(mid)*slope,radius)*180/Math.PI,occlusion:(.98-(tierIndex===0&&absMid>50?.39:.60)*Math.pow(row/rows,2))*(tierIndex>1?.65:1),seed:hash01(tierIndex*101+row,Math.round(mid*10))});
-    if(absMid>=6.3&&hash01(row*17+tierIndex,Math.round(mid*10),7)<tier.density*(absMid<45?.32:.58)){
-     audienceTransforms.push({x,y:y+.08,z,deg:mid-Math.atan2(Math.sign(mid)*slope,radius)*180/Math.PI,seed:hash01(row,Math.round(mid*10),tierIndex+3)});
+    seatTransforms.push({x,y,z,eye:absMid<6.3,deg:frame.bearing,occlusion:(.98-(tierIndex===0&&absMid>50?.65:.60)*Math.pow(row/rows,2))*(tierIndex>1?.65:1),seed:hash01(tierIndex*101+row,Math.round(mid*10))});
+    if(absMid>=6.3&&hash01(row*17+tierIndex,Math.round(mid*10),7)<tier.density*(absMid<45?.32:.51)){
+     audienceTransforms.push({x,y:y+.005,z,deg:frame.bearing,seed:hash01(row,Math.round(mid*10),tierIndex+3)});
     }
    }
   }
@@ -1337,13 +1385,7 @@ for(const [tierIndex,tier] of standTiers.entries()){
 }
 const spectatorSeats=audienceTransforms;
 {
- let standSeat=seatGeometry;
- if(Math.min(innerHeight,innerWidth)<650){
-  const g=new THREE.BufferGeometry();
-  const p=[-.26,0,-.23,.26,0,-.23,.26,0,.23,-.26,0,.23,-.26,.56,.24,.26,.56,.24];
-  g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
-  g.setIndex([0,2,1,0,3,2,3,4,5,3,5,2]);g.computeVertexNormals();standSeat=g;
- }
+ const standSeat=seatGeometry;
  const seats=new THREE.InstancedMesh(standSeat,new THREE.MeshLambertMaterial({color:0xb4b8b8,side:THREE.DoubleSide}),seatTransforms.length);
  const dummy=new THREE.Object3D();
  // 實拍座椅以淺灰／白色為主，黑色座椅散布交錯。
@@ -1353,7 +1395,7 @@ const spectatorSeats=audienceTransforms;
   dummy.rotation.set(0,(180-seat.deg)*Math.PI/180,0);
   dummy.scale.set(1,1,1);dummy.updateMatrix();
   seats.setMatrixAt(i,dummy.matrix);
-  seats.setColorAt(i,seat.eye?eyeSeat:colors[seat.seed<.37?0:seat.seed<.51?1:2].clone().multiplyScalar(seat.occlusion));
+  seats.setColorAt(i,seat.eye?eyeSeat:colors[seat.seed<.31?0:seat.seed<.49?1:2].clone().multiplyScalar(seat.occlusion));
  });
  seats.instanceMatrix.needsUpdate=true;
  if(seats.instanceColor)seats.instanceColor.needsUpdate=true;
@@ -1361,33 +1403,56 @@ const spectatorSeats=audienceTransforms;
 }
 // 觀眾：軀幹、頭與坐姿大腿三組 InstancedMesh，服裝與膚色有變化。
 {
- const bodyGeo=new THREE.CylinderGeometry(.205,.285,.66,5,1,true);
- const headGeo=new THREE.SphereGeometry(.165,5,4);
- const thighGeo=new THREE.BoxGeometry(.42,.16,.48);
- const audienceMat=new THREE.MeshLambertMaterial({color:0x697070});
+ const bodyGeo=new THREE.CylinderGeometry(.205,.181,.52,7,1,true);
+ const headGeo=new THREE.SphereGeometry(.117,7,5);
+ const thighGeo=new THREE.SphereGeometry(1,6,4);
+ const audienceMat=new THREE.MeshLambertMaterial({color:0x8a8987});
  const bodies=new THREE.InstancedMesh(bodyGeo,audienceMat,audienceTransforms.length);
  const heads=new THREE.InstancedMesh(headGeo,audienceMat.clone(),audienceTransforms.length);
  const thighs=new THREE.InstancedMesh(thighGeo,audienceMat.clone(),audienceTransforms.length);
+ const hair=new THREE.InstancedMesh(headGeo,new THREE.MeshLambertMaterial({color:0x221f20}),audienceTransforms.length);
  const shirtColors=[0x27364a,0x46586e,0xb7a888,0xa98a45,0x704e4d,0x5f7a6a,0x35383d,0x7a3b3b,0xd2c9b8].map(c=>new THREE.Color(c));
  const skinColors=[0xb87d5e,0xd09c74,0xe0b68d,0x93664f].map(c=>new THREE.Color(c));
  const pantsColors=[0x2c3542,0x4a4f55,0x6b6257,0x35485c].map(c=>new THREE.Color(c));
  const dummy=new THREE.Object3D();
+
+ const limbs=new THREE.InstancedMesh(new THREE.CylinderGeometry(.8,1,1,5,1,true),audienceMat.clone(),6*audienceTransforms.length);
+ const vertical=new THREE.Vector3(0,1,0);
  audienceTransforms.forEach((person,i)=>{
   const rotation=(180-person.deg)*Math.PI/180;
   const scale=.92+person.seed*.16;
   const forwardX=-Math.sin(person.deg*Math.PI/180),forwardZ=Math.cos(person.deg*Math.PI/180);
-  dummy.rotation.set(0,rotation,0);dummy.scale.set(scale,scale,scale);
-  dummy.position.set(person.x,person.y+.50*scale,person.z);dummy.updateMatrix();
+  dummy.rotation.set(0,rotation,0);dummy.scale.set(scale,scale,.74*scale);
+  dummy.position.set(person.x,person.y+.366*scale,person.z);dummy.updateMatrix();
   bodies.setMatrixAt(i,dummy.matrix);
   bodies.setColorAt(i,shirtColors[Math.floor(person.seed*97)%shirtColors.length]);
-  dummy.position.set(person.x,person.y+.96*scale,person.z);dummy.updateMatrix();
+  dummy.scale.set(scale,1.17*scale,scale);
+  dummy.position.set(person.x,person.y+.742*scale,person.z);dummy.updateMatrix();
   heads.setMatrixAt(i,dummy.matrix);
   heads.setColorAt(i,skinColors[Math.floor(person.seed*131)%skinColors.length]);
-  dummy.position.set(person.x+forwardX*.22,person.y+.16,person.z+forwardZ*.22);dummy.updateMatrix();
+  dummy.scale.set(.121*scale,.107*scale,.126*scale);
+  dummy.position.y+=.066*scale;dummy.position.x-=forwardX*.028;dummy.position.z-=forwardZ*.028;dummy.updateMatrix();
+  hair.setMatrixAt(i,dummy.matrix);
+  dummy.scale.set(.197*scale,.094*scale,.239*scale);
+  dummy.position.set(person.x+forwardX*.132,person.y+.084,person.z+forwardZ*.132);dummy.updateMatrix();
   thighs.setMatrixAt(i,dummy.matrix);
   thighs.setColorAt(i,pantsColors[Math.floor(person.seed*57)%pantsColors.length]);
+
+  const point=(u,v,w)=>new THREE.Vector3(person.x+scale*(u*forwardZ+w*forwardX),person.y+scale*v,person.z+scale*(w*forwardZ-u*forwardX));
+  function segment(j,a,b,r,c){
+   const vec=b.clone().sub(a),length=vec.length();
+   dummy.position.copy(a).lerp(b,.5);dummy.scale.set(r,length,r);
+   dummy.quaternion.setFromUnitVectors(vertical,vec.normalize());dummy.updateMatrix();
+   limbs.setMatrixAt(6*i+j,dummy.matrix);limbs.setColorAt(6*i+j,c);
+  }
+  for(const sign of [-1,1]){
+   const j=sign<0?0:3,elbow=point(.215*sign,.24,.124);
+   segment(j,point(.16*sign,.56,0),elbow,.073,shirtColors[Math.floor(person.seed*97)%shirtColors.length]);
+   segment(j+1,elbow,point(sign*.082,.20+.09*person.seed,.336),.052,skinColors[Math.floor(person.seed*131)%skinColors.length]);
+   segment(j+2,point(sign*.105,.095,.29),point(sign*.12,-.27,.31),.083,pantsColors[Math.floor(person.seed*57)%pantsColors.length]);
+  }
  });
- for(const inst of [bodies,heads,thighs]){
+ for(const inst of [bodies,limbs,heads,hair,thighs]){
   inst.instanceMatrix.needsUpdate=true;
   if(inst.instanceColor)inst.instanceColor.needsUpdate=true;
   scene.add(inst);
@@ -1430,8 +1495,8 @@ const ledTexture=surfaceMap(1024,64,c=>{
  }
 },1,1);
 ribbonBand([[-34,-6.3],[6.3,34]],8.23,8.48,.92,ledTexture,32);
-ribbonBand([[-180,-43],[43,180]],16.82,11.49,1.03,ledTexture,30);
-ribbonBand([[-180,-75],[75,180]],28.32,24.24,1.04,ledTexture,34);
+ribbonBand([[-180,-43],[43,180]],15.95,11.37,1.19,ledTexture,30);
+ribbonBand([[-180,-71],[71,180]],28.32,24.24,1.04,ledTexture,34);
 const suiteTexture=surfaceMap(512,128,c=>{
  c.fillStyle='#141a22';c.fillRect(0,0,512,128);
  for(let i=0;i<8;i++){
@@ -1442,8 +1507,8 @@ const suiteTexture=surfaceMap(512,128,c=>{
  }
  c.fillStyle='#1fd39a';c.fillRect(478,10,26,10);
 },1,1);
-ribbonBand([[-180,-75],[75,180]],29.7,22.15,2.09,suiteTexture,18);
-ribbonBand([[-180,-82],[82,180]],34.36,31.4,1.05,ledTexture,33);
+ribbonBand([[-180,-71],[71,180]],29.7,22.15,2.09,suiteTexture,18);
+ribbonBand([[-180,-76],[76,180]],34.36,31.4,1.05,ledTexture,33);
 
 // 球員休息區：貼近界線、開口朝球場，含遮棚、板凳、欄杆、球棒架與替補球員。
 const dugouts=[];
@@ -1643,9 +1708,9 @@ ribbonBand([[-34,34]],24.3,16.9,3.8,suiteTexture,22);
   c.fillStyle='#21a781';c.fillRect(103,33,30,10);
   c.fillStyle='#ebffec';c.fillRect(109,36,12,4);
  },1,1);
- ribbonBand([[-180,-51],[51,180]],21.5,8.86,3.64,bays,13);
+ ribbonBand([[-180,-51],[51,180]],22.6,7.66,3.45,bays,13);
  for(const [lo,hi] of [[-180,-51],[51,180]]){
-  stadiumRibbon(lo,hi,(d,t)=>bowlPoint(d,bowlFrontRadius(Math.abs(d))+17+t*4.6,11.46),charcoal,96);
+  stadiumRibbon(lo,hi,(d,t)=>bowlPoint(d,bowlFrontRadius(Math.abs(d))+17.15+t*5.6,10.79),charcoal,96);
  }
 }
  for(const side of [-1,1])for(let i=0;i<11;i++){
@@ -1653,7 +1718,7 @@ ribbonBand([[-34,34]],24.3,16.9,3.8,suiteTexture,22);
   const [x,y,z]=bowlPoint(d,balcony(d)+.35,20);
   const beam=mesh(new THREE.BoxGeometry(.28,2.8,.32),mat(0x30302c));beam.position.set(x,y,z);
  }
-ribbonBand([[-180,-82],[82,180]],37.55,30.4,1.25,suiteTexture,20);
+ribbonBand([[-180,-76],[76,180]],37.55,30.4,1.25,suiteTexture,20);
 // A recessed, uninterrupted dark batter's eye and a thin bridge between the decks.
 ribbonBand([[-6.3,6.3]],-.28,3.35,1.7,skirting,10);
 stadiumRibbon(-6.33,6.33,(d,t)=>bowlPoint(d,bowlFrontRadius(Math.abs(d))+8.12,7.68+t*1.85),charcoal,10);
@@ -1665,24 +1730,61 @@ for(const side of [-1,1]){
 {
  const parts=[],dummy=new THREE.Object3D();
  function add(d,r,y,w,h,l,color){
-  dummy.position.set(...bowlPoint(d,r,y));dummy.rotation.set(0,-d*Math.PI/180,0);
+  dummy.position.set(...bowlPoint(d,r,y));dummy.rotation.set(0,-rowFrame(d,r-bowlFrontRadius(Math.abs(d))).bearing*Math.PI/180,0);
   dummy.scale.set(w,h,l);dummy.updateMatrix();parts.push([dummy.matrix.clone(),color]);
  }
  for(const [ix,tier] of standTiers.entries())for(const [lo,hi] of tier.ranges){
   for(let d=Math.ceil(lo/7.5)*7.5;d<hi;d+=7.5){
    if(Math.abs(d)<7||Math.abs(Math.abs(d)-45)<2)continue;
    const a=Math.abs(d),base=bowlFrontRadius(a)+valueAt(tier.offset,a),floor=valueAt(tier.startY,a),n=valueAt(tier.rowsAt||tier.rows,a);
+   if(ix===1&&a>55){
+    add(d,base+4.87,9.31,.46,3.02,.56,0x141516);
+    add(d,base+4.87,10.58,.86,.45,.92,0x101114);
+    for(let j=0;j<6;j++){
+     const angle=d+j*1.25;
+     if(angle<hi)add(angle,bowlFrontRadius(Math.abs(angle))+16.12,13.3,.04,.43,.04,0x272729);
+    }
+   }
    const door=(ix===1||ix===0&&a>49||ix===4)&&a%15===0;
    const portal=Math.floor(n*.58);
    if(door){
     const r=base+portal*tier.rowDepth,y=floor+portal*valueAt(tier.rowRise,a);
-    add(d,r,y+1.12,2.56,1.93,.52,0x080a0c);
-    add(d,r-.02,y+2.13,2.9,.17,.9,0x696963);
-    add(d,r-.49,y+2.12,.65,.24,.08,0x1fdc91);
-    for(const side of [-1,1])add(d+side*77/r,r,y+1.02,.11,2.04,.8,0x505055);
+    const depth=r-bowlFrontRadius(a),dir=rowFrame(d,depth).bearing*Math.PI/180;
+    const [x,,z]=bowlPoint(d,r,y);
+    function piece(u,v,w,width,height,length,color){
+     dummy.position.set(x+u*Math.cos(dir)+w*Math.sin(dir),y+v,z+u*Math.sin(dir)-w*Math.cos(dir));
+     dummy.rotation.set(0,-dir,0);dummy.scale.set(width,height,length);dummy.updateMatrix();
+     parts.push([dummy.matrix.clone(),color]);
+    }
+    if(ix===0){
+     piece(0,-.15,2.98,2.32,2.46,.18,0x010203);
+     piece(0,.98,1.95,2.41,.18,2.78,0x222327);
+     piece(0,.81,.57,.56,.17,.08,0x1d9865);
+     piece(0,.81,.51,.28,.05,.04,0xf3fff3);
+     for(const sign of [-1,1]){
+      piece(sign*1.12,-.3,1.89,.13,2.64,2.92,0x101113);
+      for(let j=-3;j<1;j++){
+       const w=(j+.5)*tier.rowDepth;
+       piece(sign*1.12,j*.28-.61,w,.11,1.85,.85,0x343539);
+       piece(sign*1.12,j*.28+.51,w,.045,.98,.045,0x101113);
+       piece(sign*1.12,j*.28+.98,w,.05,.05,.87,0x101113);
+      }
+     }
+    }else{
+    piece(0,.88,3.3,2.26,1.8,.14,0x010102);
+    piece(0,1.86,2.03,2.39,.15,3.36,0x121214);
+    piece(0,1.72,.32,.57,.19,.05,0x2bb489);
+    piece(0,1.72,.28,.25,.045,.03,0xe6ffea);
+    for(const side of [-1,1]){
+     piece(side*1.1,.93,1.95,.12,1.86,3.21,0x090a0b);
+     piece(side*1.1,.35,-.26,.10,.7,1.25,0x1b1d1e);
+     piece(side*1.1,.93,-.26,.055,.055,1.25,0x08090a);
+     piece(side*1.1,.47,-.85,.055,.94,.055,0x08090a);
+    }
+    }
    }
    for(let k=0;k<n;k+=3){
-    if(door&&k>=portal-1&&k<portal+6)continue;
+    if(door&&k>=portal-(ix===0?3:1)&&k<portal+(ix===0?4:6))continue;
     const r=base+.37+k*tier.rowDepth,y=floor+k*valueAt(tier.rowRise,a);
     add(d,r,y+.5,.047,1,.047,0x222324);add(d,r,y+1,.055,.05,1.04,0x1d2124);
    }
@@ -1704,13 +1806,13 @@ for(const side of [-1,1]){
  },1,1);
  ribbonBand([[-180,-123],[123,180]],-.31,.14,1.44,backdrop,8.1);
  ribbonBand([[-65,-46],[46,65]],-.32,.17,1.40,backdrop,10);
- ribbonBand([[-180,-82],[82,180]],46.4,41,2.7,concourse,18);
- ribbonBand([[-180,-82],[82,180]],46.5,43.8,16.5,concourse,42);
+ ribbonBand([[-180,-76],[76,180]],46.4,41,2.7,concourse,18);
+ ribbonBand([[-180,-76],[76,180]],46.5,43.8,16.5,concourse,42);
  // Ends of the third and upper decks stop over the infield. Between the deck
  // ends and the two outfield towers is an exposed bank of acoustic baffles.
  const sideBaffles=surfaceMap(512,256,c=>{
   const g=c.createLinearGradient(0,0,0,256);
-  g.addColorStop(0,'#aaa9a2');g.addColorStop(.64,'#85837b');g.addColorStop(1,'#5d5b56');
+  g.addColorStop(0,'#8f8d87');g.addColorStop(.64,'#75736e');g.addColorStop(1,'#5d5b56');
   c.fillStyle=g;c.fillRect(0,0,512,256);
   for(let x=0;x<512;x+=32){
    c.fillStyle='#706e67';c.fillRect(x,0,1,256);
@@ -1719,8 +1821,8 @@ for(const side of [-1,1]){
  },1,1);
  const baffleMat=new THREE.MeshBasicMaterial({map:sideBaffles,side:THREE.DoubleSide});
  for(const side of [-1,1]){
-  const point=(d,h,off=0)=>bowlPoint(side*d,bowlFrontRadius(d)+33.4+off,h);
-  stadiumRibbon(43,76,(d,t)=>point(d,18+t*(11+Math.min(14,Math.max(0,d-52)*.6))),baffleMat,32);
+  const point=(d,h,off=0)=>bowlPoint(side*d,bowlFrontRadius(d)+33.4+Math.max(0,d-65)*.78+off,h);
+  stadiumRibbon(43,82,(d,t)=>point(d,18+t*(11+Math.min(21,Math.max(0,d-52)*.77))),baffleMat,32);
   stadiumRibbon(43,69,(d,t)=>point(d,19.6+t*.34,-.3),porcelain,32);
   stadiumRibbon(40.4,43.3,(d,t)=>point(d,8+t*12,-16),baffleMat,18);
   for(let d=44;d<68;d+=1.8){
@@ -1794,12 +1896,16 @@ function vaultY(x,z){
  for(let i=-34;i<=34;i++)for(let j=-34;j<=34;j++){
   const top=node(i,j,.42),lo=node(i+.5,j+.5,2.6);
   for(const [a,b] of [[1,0],[0,1]]){
-   rod(top,node(i+a,j+b,.42),.073,0x323436);
-   rod(lo,node(i+.5+a,j+.5+b,2.6),.125,0xb5b2a9);
+   rod(top,node(i+a,j+b,.42),.098,0x48494b);
+   rod(lo,node(i+.5+a,j+.5+b,2.6),(a?i:j)%5===0?.165:.089,0x898985);
   }
   if(top&&lo){
-   rod(top,lo,.051,0x555654);
-   rod(node(i+1,j+1,.42),lo,.05,0x444644);
+   if(i%5===0||j%5===0){
+    rod(node(i+1,j,.42),lo,.084,0x96958d);
+    rod(node(i,j+1,.42),lo,.084,0x797974);
+   }
+   rod(top,lo,.067,0x73736f);
+   rod(node(i+1,j+1,.42),lo,.066,0x636463);
   }
  }
  const rim=(d,off,h)=>new THREE.Vector3(...bowlPoint(d,shellRadius(d)-off,crown(d)+h));
