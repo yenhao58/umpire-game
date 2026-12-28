@@ -1264,7 +1264,9 @@ function cornerWeight(a){
 function lowerFloor(a){
  if(a<45)return 3.68;
  if(a<48)return 3.68+(a-45)*1.22;
- return 1.4+5.94*cornerWeight(a)**1.85;
+ // Short steep end wall followed by the low rail along the foul line.
+ if(a<51)return 7.34-(a-48)*1.29;
+ return 1.4+2.07*Math.max(0,(61-a)/10)**1.55;
 }
 function upperSetback(a){
  if(a<36)return 8.4;
@@ -1272,9 +1274,9 @@ function upperSetback(a){
  return 5.6+10.6*k*k*(3-2*k);
 }
 const standTiers=[
- {name:'B1',ranges:[[-180,180]],offset:0,startY:lowerFloor,rows:24,rowDepth:.84,rowRise:a=>a<45?.38:.28,density:.33,
+ {name:'B1',ranges:[[-180,-48],[-45,45],[48,180]],offset:0,startY:lowerFloor,rows:24,rowDepth:.84,rowRise:a=>a<45?.38:.28,density:.33,
   rowsAt:a=>a<=45?11:Math.max(6,Math.min(24,1+Math.round((8.62-lowerFloor(a))/.28)))},
- {name:'L2',ranges:[[-34,34],[-180,-43],[43,180]],offset:upperSetback,startY:a=>a<36?9.65:12.65,
+ {name:'L2',ranges:[[-34,34],[-180,-47],[47,180]],offset:upperSetback,startY:a=>a<36?9.65:12.65,
   rows:18,rowDepth:.84,rowRise:.44,density:.28},
  {name:'L3',ranges:[[-155,-71],[71,155]],offset:25.5,startY:20.6,rows:4,rowDepth:.86,rowRise:.48,density:.22},
  {name:'L4',ranges:[[-180,-71],[71,180]],offset:28.5,startY:25.4,rows:11,rowDepth:.80,rowRise:.60,density:.29},
@@ -1323,11 +1325,6 @@ function buildTierGeometry(tier){
    band(deg,deg1,()=>front-.08,()=>startY+.44,0,.10,railColor);
    for(let row=0;row<rows;row++){
     const r=front+row*tier.rowDepth,y=startY+row*valueAt(tier.rowRise,mid);
-    if(tier.name==='B1'&&mid>=45&&mid<50.8&&row<6){
-     band(deg,deg1,()=>r,()=>startY,tier.rowDepth,0,railColor);
-     if(row===5)band(deg,deg1,()=>r+tier.rowDepth,()=>startY,0,1.68,riserColor);
-     continue;
-    }
     const landing=Math.floor(rows*.58);
     const tunnel=(tier.name==='B1'&&mid>=53||tier.name==='L2'&&mid>49||tier.name==='L5')&&
       Math.abs(mid-15*Math.round(mid/15))*rowFrame(mid,front-bowlFrontRadius(mid)+landing*tier.rowDepth).rate<1.09;
@@ -1459,7 +1456,7 @@ for(const [tierIndex,tier] of standTiers.entries()){
     const mid=deg+step/2,absMid=Math.abs(mid);
     deg+=step;
     if(row>=rows)continue;
-    if(tierIndex===0&&absMid>=45&&absMid<51&&row<6)continue;
+
     if(tierIndex===1&&absMid>42&&absMid<48&&row>Math.floor((absMid-42)*3))continue;
     const aislePhase=((absMid%7.5)+7.5)%7.5;
     const phase=Math.abs(absMid-Math.round(absMid/7.5)*7.5);
@@ -1775,18 +1772,59 @@ stadiumRibbon(-34,34,(d,t)=>bowlPoint(d,balcony(d),21.2+t*2.35),lip,19);
 stadiumRibbon(-34,34,(d,t)=>bowlPoint(d,balcony(d)+1.2+t*10,23.55),charcoal,10);
 stadiumRibbon(-34,34,(d,t)=>bowlPoint(d,balcony(d)+.1,23.66+t*.16),porcelain,10);
 for(const side of [-1,1]){
- const rot=-side*37.5*Math.PI/180;
- const tower=new THREE.Group();scene.add(tower);tower.rotation.y=rot;
- tower.position.set(-Math.sin(rot)*126,0,-Math.cos(rot)*126);
- function block(w,h,depth,y,z,col){const b=mesh(new THREE.BoxGeometry(w,h,depth),mat(col),tower);b.position.set(0,y,z)}
- block(14.5,20,3.6,11,0,0x4b4a46);block(14.8,1.2,4,21.6,0,0x99938b);
- block(12,3,3,23.7,0,0x232628);block(10.5,1.2,2.5,25.7,0,0x343638);
- for(const y of [19.4,20.2,23,23.7,24.4,25.2])block(12.7,.13,.15,y,1.94,0x161b1f);
- for(const x of [-6.5,6.5]){
-  const edge=mesh(new THREE.BoxGeometry(.24,14,.24),mat(0xaaa9a0),tower);
-  edge.position.set(x,14,1.96);
+ // End pavilion. Local +Z faces the field. Only the LF end has a glazed lift.
+ const tower=new THREE.Group();scene.add(tower);
+ const theta=side*37*Math.PI/180;
+ tower.rotation.y=-theta;
+ tower.position.set(...shellPoint(37*side,116,0));
+ const parts=[];
+ function block(x,y,z,w,h,d,color){
+  const m=new THREE.Matrix4().makeScale(w,h,d);m.setPosition(x,y,z);
+  parts.push([m,new THREE.Color(color).convertSRGBToLinear()]);
  }
- block(11,2.6,.4,8.5,1.8,0x121820);
+ const stone=0xcac0a7,trim=0x928b79,dark=0x232529;
+ block(0,15.1,-1,26,8.3,3,stone);
+ block(0,10.95,0,26,.5,2.4,trim);
+ block(0,7.2,-2,25,7.6,2,dark);
+ for(let i=-12;i<=12;i+=2){
+  block(i,8.3,-.75,1.87,3.5,.15,0x15191d);
+  block(i,9.9,-.59,1.75,.06,.11,0x48494a);
+ }
+ for(const x of [-5,5])block(x,22.4,.87,.046,4,.1,trim);
+ block(0,23,-.9,13.3,8.8,3.4,stone);
+ block(0,27.8,-1,13.8,.7,4,trim);
+ block(0,29,-1.2,12,2,3,0x373634);
+ for(const y of [19,24.4,27.2])block(0,y,.86,13.4,.36,.15,trim);
+ for(const x of [-12,-6.3,6.3,12]){
+  block(x,7.35,0,.72,7.45,1,0x1f5682);
+  block(x,10.4,0,1,.6,1.3,dark);
+ }
+ for(const x of [-6.3,6.3])block(x,15,.8,.22,8.2,.34,trim);
+ block(side*11,15,1,9,7.8,1.2,stone);
+ block(side*11,16.4,1.65,9,.4,.2,trim);
+ block(side*13,9,1,2.6,4,2,stone);
+ for(const h of [18.98,19.82])block(side*11,h,1.55,9,.09,.1,dark);
+ for(let j=7;j<=15;j++)block(side*j,19.4,1.55,.07,.85,.08,dark);
+ if(side===-1){
+  const x=9.1;
+  block(x,19.8,1,5.6,19.6,2.8,0x243638);
+  for(let i=0;i<10;i++){
+   const y=11.55+i*1.82;
+   for(const k of [-1,1]){
+    block(x+k*1.29,y,2.44,2.39,1.65,.1,[0x455656,0x384949,0x596260][(i+(k+1))%3]);
+    block(x+k*1.29,y+.54,2.51,2.22,.08,.08,0x77817c);
+   }
+   block(x,y-.88,2.59,5.5,.16,.32,0x979992);
+  }
+  for(const dx of [-2.65,0,2.65])block(x+dx,19.8,2.59,.19,19,.32,0xa5aaa4);
+  block(x,29.2,1.5,5.95,.44,3.45,0xb5b6ae);
+  block(x,9.45,1.4,5.6,2.8,3.2,stone);
+  block(x,6.1,-.1,1.4,4.5,1.6,dark);
+  block(x,25.2,2.62,2.1,.24,.06,0xcededb);
+  block(x,24.55,2.62,2.1,.88,.06,0x748686);
+ }
+ const inst=new THREE.InstancedMesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial(),parts.length);
+ parts.forEach(([m,c],i)=>{inst.setMatrixAt(i,m);inst.setColorAt(i,c)});tower.add(inst);
 }
 
 // Service apron behind the wall, outside the field of play.
@@ -1818,25 +1856,44 @@ ribbonBand([[-180,-64],[64,180]],-.22,0,1.8,skirting,10);
   }
   for(let d=32;d<45;d+=.64)detail(d,wallRadiusAtAngle(d)+4.1,3.92,.055,.99,.055,0x1a1b1a);
   function point(a,r,y){return bowlPoint(side*a,bowlFrontRadius(a)+r,y)}
+  // Square B1 end, with an open slot between the low bleachers and the wing.
+  stadiumRibbon(0,7,(u,t)=>point(48,u-.24,t*7.86),padding,12);
+  stadiumRibbon(0,7,(u,t)=>point(48,u-.24,7.86+t*2.92),charcoal,12);
+  stadiumRibbon(45,48,(d,t)=>point(d,0,t*3.67),padding,10);
+  stadiumRibbon(45,48,(d,t)=>point(d,t*7,3.67),charcoal,10);
+  stadiumRibbon(45,48,(d,t)=>point(d,7,3.67+t*7.2),charcoal,10);
+  // Service bridge spanning the slot up to the cut end of L2.
+  stadiumRibbon(41,48,(a,t)=>point(a,6.5,10.86+t*7.74),ivory,15);
+  stadiumRibbon(41,48,(a,t)=>point(a,6.43,15.91+t*.32),shade,15);
+  stadiumRibbon(41,48,(a,t)=>point(a,6.39,10.76+t*.28),steel,15);
+  stadiumRibbon(41,48,(a,t)=>point(a,6.46,18.45+t*.17),steel,15);
+  stadiumRibbon(41,48,(a,t)=>point(a,9,18.55+t*9.8),panelFinish,28);
+  stadiumRibbon(41,48,(a,t)=>point(a,6.46+t*3,18.5),shade,15);
+  for(let d=41;d<=48;d+=.5)detail(d,6.46,19,.06,1,.06,0x252526);
+  stadiumRibbon(41,48,(a,t)=>point(a,6.4,19.46+t*.075),steel,12);
+  detail(47.5,4.85,9.24,2.3,3.9,3.6,0xc4bbab);
+  detail(47.5,6.2,10.89,2.3,.38,3,0x79776e);
+  stadiumRibbon(45,48,(a,t)=>point(a,t*6.65,10.8),steel,10);
   const top=a=>lowerFloor(a)+.52;
-  stadiumRibbon(45,64,(a,t)=>point(a,-.25,t*top(a)),padding,15);
-  stadiumRibbon(45,64,(a,t)=>point(a,-.28,top(a)-.06+t*.105),steel,20);
-  stadiumRibbon(43,64,(a,t)=>point(a,upperSetback(a)-.29,11.11+t*1.97),ivory,20);
-  stadiumRibbon(43,64,(a,t)=>point(a,upperSetback(a)-.31,12.91+t*.11),steel,20);
-  stadiumRibbon(43,64,(a,t)=>point(a,upperSetback(a)-.24+t*1.22,11.1),ivory,20);
+  stadiumRibbon(48,64,(a,t)=>point(a,-.25,t*top(a)),padding,15);
+  stadiumRibbon(48,64,(a,t)=>point(a,-.28,top(a)-.06+t*.105),steel,20);
+  stadiumRibbon(47,64,(a,t)=>point(a,upperSetback(a)-.29,11.11+t*1.97),ivory,20);
+  stadiumRibbon(47,64,(a,t)=>point(a,upperSetback(a)-.31,12.91+t*.11),steel,20);
+  stadiumRibbon(47,64,(a,t)=>point(a,upperSetback(a)-.24+t*1.22,11.1),ivory,20);
   function detail(a,r,h,w,y,l,c){
    const p=new THREE.Object3D();p.scale.set(w,y,l);
    p.position.set(...point(a,r,h));p.rotation.y=-rowFrame(side*a,r).bearing*Math.PI/180;
    p.updateMatrix();fixtures.push([p.matrix,c]);
   }
-  for(let a=45.2;a<51;a+=.39){
+  for(let a=48;a<51;a+=.39){
    detail(a,-.12,top(a)+.29,.05,.68,.05,0x26262b);
   }
-  stadiumRibbon(45,51,(d,t)=>point(d,-.12,top(d)+.58+t*.055),steel,10);
-  stadiumRibbon(45,51,(d,t)=>point(d,6.3,lowerFloor(d)+t*(10.95-lowerFloor(d))),charcoal,10);
-  for(const a of [44,46,47.5,49.4,51.8,54.2,56.6,59,61.4,63.8]){
-   const r=a<51?3.75:upperSetback(a)+3.6;
-   detail(a,r,8.8,.78,4.52,.76,0x144582);
+  stadiumRibbon(48,51,(d,t)=>point(d,-.12,top(d)+.58+t*.055),steel,10);
+  stadiumRibbon(48,51,(d,t)=>point(d,6.3,lowerFloor(d)+t*(10.95-lowerFloor(d))),charcoal,10);
+  for(const a of [46,49.4,51.8,54.2,56.6,59,61.4,63.8]){
+   const r=a<49?3.75:upperSetback(a)+3.6;
+   const bottom=a<49?3.1:5.1;
+   detail(a,r,(bottom+11)/2,.78,11-bottom,.76,0x144582);
    detail(a,r,10.57,.97,.42,1.14,0x343336);
   }
   for(const a of [49.5,50.1,50.7,53.2]){
@@ -1872,8 +1929,8 @@ ribbonBand([[-34,34]],24.3,16.9,3.8,suiteTexture,22);
   c.fillStyle='#21a781';c.fillRect(103,33,30,10);
   c.fillStyle='#ebffec';c.fillRect(109,36,12,4);
  },1,1);
- ribbonBand([[-180,-43],[43,180]],22.6,7.66,3.45,bays,13);
- for(const [lo,hi] of [[-180,-43],[43,180]]){
+ ribbonBand([[-180,-47],[47,180]],22.6,7.66,3.45,bays,13);
+ for(const [lo,hi] of [[-180,-47],[47,180]]){
   stadiumRibbon(lo,hi,(d,t)=>bowlPoint(d,bowlFrontRadius(Math.abs(d))+upperSetback(Math.abs(d))+.95+t*(21.65-upperSetback(Math.abs(d))),10.79),charcoal,96);
  }
 }
@@ -1969,7 +2026,14 @@ for(const side of [-1,1]){
   c.font='bold 46px sans-serif';c.textAlign='center';c.fillStyle='#e7e7de';c.fillText('TAIPEI DOME',256,80);
  },1,1);
  ribbonBand([[-180,-123],[123,180]],-.31,.14,1.44,backdrop,8.1);
- ribbonBand([[-67,-64],[64,67]],-.32,.17,1.40,backdrop,10);
+ const sideAds=surfaceMap(1024,128,c=>{
+  c.textAlign='center';c.font='bold 49px sans-serif';
+  for(let i=0;i<3;i++){
+   c.fillStyle=['#793239','#243752','#892e3d'][i];c.fillRect(i*342,0,342,128);
+   c.fillStyle='#eee6d4';c.fillText(['TAIPEI','DOME','BASEBALL'][i],i*342+171,81);
+  }
+ },1,1);
+ ribbonBand([[-67,-54],[54,67]],-.35,.12,1.4,sideAds,22);
  ribbonBand([[-180,-76],[76,180]],46.4,41,2.7,concourse,18);
  ribbonBand([[-180,-76],[76,180]],46.5,43.8,16.5,concourse,42);
  // Ends of the third and upper decks stop over the infield. Between the deck
@@ -2010,17 +2074,21 @@ const scoreboard=mesh(new THREE.PlaneGeometry(30.72,17.28),
 scoreboard.position.set(0,34.5,-146.0);
 
 function sideScreen(side){
- const canvas=document.createElement('canvas');canvas.width=512;canvas.height=288;
- const c=canvas.getContext('2d');
- const gradient=c.createLinearGradient(0,0,512,288);gradient.addColorStop(0,'#143094');gradient.addColorStop(.7,'#00add6');gradient.addColorStop(1,'#50349a');c.fillStyle=gradient;c.fillRect(0,0,512,288);
- c.fillStyle='white';c.textAlign='center';c.font='bold 60px sans-serif';c.fillText('TAIPEI DOME',256,140);
- c.font='bold 28px sans-serif';c.fillText('臺 北 大 巨 蛋',256,205);
- const frame=mesh(new THREE.BoxGeometry(11.7,6.7,.55),mat(0x161718));
- const a=side*37.5*Math.PI/180,px=Math.sin(a)*124,pz=-Math.cos(a)*124;
- frame.position.set(px,15,pz);frame.rotation.y=-a;
- const screen=mesh(new THREE.PlaneGeometry(11,6),
-  new THREE.MeshBasicMaterial({fog:false,map:new THREE.CanvasTexture(canvas),side:THREE.DoubleSide}));
- screen.position.set(px-.35*Math.sin(a),15,pz+.35*Math.cos(a));screen.rotation.y=-a;
+ const a=side*37*Math.PI/180;
+ const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;
+ const c=canvas.getContext('2d'),g=c.createLinearGradient(0,0,512,256);
+ g.addColorStop(0,side<0?'#fb1045':'#810a20');g.addColorStop(.6,'#dc002e');g.addColorStop(1,'#6f0426');
+ c.fillStyle=g;c.fillRect(0,0,512,256);
+ c.fillStyle='#ffffff14';
+ for(let i=-240;i<512;i+=66){c.beginPath();c.moveTo(i,256);c.lineTo(i+180,0);c.lineTo(i+218,0);c.closePath();c.fill()}
+ c.fillStyle='white';c.textAlign='center';c.font='900 64px sans-serif';
+ c.fillText(side<0?'TAIPEI DOME':'PLAY BALL',256,125);
+ c.font='bold 29px sans-serif';c.fillStyle='#ffe391';c.fillText('T A I P E I   /   2 0 2 6',256,192);
+ const ledMap=new THREE.CanvasTexture(canvas);ledMap.encoding=THREE.sRGBEncoding;
+ const frame=mesh(new THREE.BoxGeometry(11.9,7.8,.62),mat(0x161718));
+ frame.position.set(...shellPoint(side*37,114.9,15.1));frame.rotation.y=-a;
+ const screen=mesh(new THREE.PlaneGeometry(11.25,7.14),new THREE.MeshBasicMaterial({fog:false,map:ledMap}));
+ screen.position.set(...shellPoint(side*37,114.54,15.1));screen.rotation.y=-a;
 }
 sideScreen(-1);sideScreen(1);
 
