@@ -1147,6 +1147,15 @@ for(let i=1;i<OUTFIELD_PROFILE.length;i++){
  const topRail=mesh(new THREE.BoxGeometry(length,.15,.46),yellow);
  topRail.position.set((ax+bx)/2,OUTFIELD_WALL_HEIGHT+.075,(az+bz)/2);topRail.rotation.y=turn;
 }
+// Short returns on the foul side of the poles, outside the playable fence.
+for(const side of [-1,1]){
+ const span=6.55;
+ for(const [y,h,w,material] of [[1.75,3.5,.42,wallMat],[3.575,.15,.46,yellow]]){
+  const panel=mesh(new THREE.BoxGeometry(span,h,w),material);
+  panel.position.set(side*(POLE_AXIS+span*Math.SQRT1_2/2),y,PLATE_HALF-POLE_AXIS+span*Math.SQRT1_2/2);
+  panel.rotation.y=-side*Math.PI/4;
+ }
+}
 // Flat graphics follow each individual fence panel rather than facing home plate.
 {
  const signs=new Map();
@@ -1210,10 +1219,10 @@ const wingEnd=77,wingJoin=bowlFrontRadius(wingEnd);
 // Approximate plan from paired high-angle views. The front row converges
 // gently towards each pole. Back rows use the same straight section normals.
 const wingStations=[
- [45,POLE_DISTANCE+5,0,0],[46,105.4,.42,26],[47,103.2,.86,55],
- [48,101.3,1.25,79],[50,94,1.85,83],[54,79,3.35,83],
- [60,56.5,8.03,78],[62,51,9.96,77],[65,44,12.8,76],
- [68,39.6,14.92,76],[71,35.6,16.85,78],[74,32.5,18.02,81],
+ [45,POLE_DISTANCE+5,0,0],[46,106.2,2.8,26],[47,104.3,5.4,55],
+ [48,102,6.25,79],[50,94,6.25,89],[54,79,6.25,89],
+ [60,56.5,8.6,83],[62,51,9.6,78],[65,44,11.55,76],
+ [68,39.6,13.05,76],[71,35.6,14.8,78],[74,32.5,16.3,81],
  [77,wingJoin*Math.cos(32*Math.PI/180),wingJoin*Math.sin(32*Math.PI/180),32+53*(28/30)**2*(3-2*28/30)]
 ];
 function wingPoint(deg,depth,y){
@@ -1255,7 +1264,7 @@ function cornerWeight(a){
 function lowerFloor(a){
  if(a<45)return 3.68;
  if(a<48)return 3.68+(a-45)*1.22;
- return 1.4+5.94*cornerWeight(a)**1.32;
+ return 1.4+5.94*cornerWeight(a)**1.85;
 }
 function upperSetback(a){
  if(a<36)return 8.4;
@@ -1372,8 +1381,8 @@ for(const tier of standTiers)buildTierGeometry(tier);
     // Ground edge is independent of the front row. Keep grass outside the
     // chalk until the final approach to the warning track.
     const run=Math.min(along,POLE_DISTANCE-4);
-    const u=run-35;
-    const gap=Math.max(0,7.73-.243*u+.00192*u*u)*Math.min(1,(POLE_DISTANCE-4-run)/8);
+    // At the bend the grass meets the chalk, leaving a full-width red strip.
+    const gap=Math.max(0,(76-run)*.195)+Math.max(0,54-run)*.14;
     const t=Math.min(1,Math.max(0,(d-68)/9));
     const blend=t*t*(3-2*t);
     const x=sign*(run+gap)*Math.SQRT1_2,z=(gap-run)*Math.SQRT1_2;
@@ -4382,6 +4391,9 @@ function updateBallShadowAndDust(dt){
  }
 }
 function spinBall(dt){
+ if(ball.material===closeSkin&&!['zoom','verdict','result'].includes(state)){
+  ball.material=gameSkin;ball.geometry=gameShape;
+ }
  if(!ball.visible||dt<=0){lastBallPosition.copy(ball.position);return}
  const delta=ball.position.clone().sub(lastBallPosition);
  const distance=delta.length();
@@ -4418,12 +4430,26 @@ function updateAbsViewCamera(zoom,focusBlend){
  // 球保持真實大小、與好球帶比例不變，背景是本壘後看台。
  const k=clamp(1.95/Math.max(.6,zoom),.55,1.9);
  const bx=pitch?pitch.x:0,by=pitch?pitch.y:zoneCenter;
- const close=[bx*.55,by+.02,-.82*k];
+ // View normal to the plane so a tiny gap is not hidden by parallax.
+ const dx=clamp(bx,ZONE.xMin,ZONE.xMax)-bx,dy=clamp(by,ZONE.yMin,ZONE.yMax)-by;
+ const span=Math.hypot(dx,dy);
+ const focusX=bx+dx*.40,focusY=by+dy*.40;
+ const close=[focusX,focusY,-Math.max(.34*k,(span*1.25+.095)/Math.min(1,absViewCamera.aspect))];
  const far=[0,zoneCenter+.28,-3.15];
  absViewCamera.fov=isPortraitPhone()?54:46;
  absViewCamera.position.set(lerp(far[0],close[0],focusBlend),lerp(far[1],close[1],focusBlend),lerp(far[2],close[2],focusBlend));
- absViewCamera.lookAt(lerp(0,bx*.72,focusBlend),lerp(zoneCenter,by,focusBlend),0);
+ absViewCamera.lookAt(lerp(0,focusX,focusBlend),lerp(zoneCenter,focusY,focusBlend),0);
  absViewCamera.updateProjectionMatrix();
+ if(focusBlend===1&&span>BALL_RADIUS){
+  absViewCamera.updateMatrixWorld();
+  const at=new THREE.Vector3(bx+dx,by+dy,0).project(absViewCamera);
+  const label=$('absMeasure').style;
+  const lateral=Math.abs(dx)>Math.abs(dy);
+  label.top=clamp(dy<0&&!lateral?22:(1-at.y)*50+(lateral?-17:-8),11,60)+'%';
+  label.left=clamp((1+at.x)*50,28,72)+'%';
+  label.bottom='auto';label.transform='translate(-50%,-50%)';
+  label.minWidth='0';label.width='max-content';label.padding='0';
+ }
 }
 function syncZoomControls(){$('zoomValue').textContent=inspectZoom.toFixed(1)+'×';$('zoomOut').disabled=inspectZoom<=1.01;$('zoomIn').disabled=inspectZoom>=4.19}
 const lerp=(a,b,t)=>a+(b-a)*t;const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));const rnd=(a,b)=>lerp(a,b,Math.random());
@@ -4532,7 +4558,7 @@ function startReplay(){
  pitcher.group.visible=false;batter.group.visible=false;catcher.group.visible=false;fielders.forEach(f=>f.group.visible=false);
  runnerPool.forEach(r=>r.group.visible=false);incomingBatter.group.visible=false;
  if(typeof plateUmpire!=='undefined')plateUmpire.group.visible=false;
- if(typeof baseUmpires!=='undefined')baseUmpires.forEach(u=>u.group.visible=false);setBatterSwing(0);zone.scale.z=.04;edges.scale.z=.04;
+ if(typeof baseUmpires!=='undefined')baseUmpires.forEach(u=>u.group.visible=false);setBatterSwing(0);zone.scale.z=.001;edges.scale.z=.001;
  zone.visible=true;edges.visible=true;zone.material.color.setHex(0xf6c9dc);zone.material.opacity=.46;
  edges.material.color.setHex(0xffffff);edges.material.opacity=.95;
  traceMat.opacity=.92;
@@ -4562,7 +4588,7 @@ function showAbsArrow(){
  const dx=pitch.x-ex,dy=pitch.y-ey,len=Math.hypot(dx,dy)||.001,ux=dx/len,uy=dy/len;
  const bx=pitch.x-ux*BALL_RADIUS,by=pitch.y-uy*BALL_RADIUS;
  const gap=Math.max(0,len-BALL_RADIUS),drawLen=gap*.86;
- if(gap<.001){absArrow.visible=false;return}
+ if(gap<=ABS_SMALL_GAP+1e-9){absArrow.visible=false;return}
  const mx=(ex+bx)/2,my=(ey+by)/2,ang=Math.atan2(uy,ux);
  const shaft=absArrow.getObjectByName('shaft');absArrow.getObjectByName('headB').visible=false;
  const headWidth=Math.min(.42,gap/.024);shaft.scale.set(headWidth,drawLen,headWidth);shaft.position.set(mx,my,0);shaft.rotation.z=ang-Math.PI/2;
@@ -4572,28 +4598,60 @@ function showAbsArrow(){
  headA.position.set(ex+ux*(headLen/2+gap*.07),ey+uy*(headLen/2+gap*.07),0);headA.rotation.z=ang+Math.PI/2;
  absArrow.visible=true;
 }
+// All ABS distances use metres. Suppress the pointer at 1 cm or less.
+const gameSkin=ball.material,gameShape=ball.geometry;
+const closeShape=new THREE.SphereGeometry(BALL_RADIUS,64,48);
+const closeSkin=(()=>{
+ const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=512;
+ const c=canvas.getContext('2d');
+ c.fillStyle='#fffdf3';c.fillRect(0,0,1024,512);
+ c.lineCap='round';c.lineJoin='round';
+ for(const side of [-1,1]){
+  const y=x=>256+side*(75+65*(1-Math.cos((x-768)*Math.PI/512)));
+  c.strokeStyle='#83101c';c.lineWidth=2.6;c.beginPath();
+  for(let x=0;x<=1024;x++)c.lineTo(x,y(x));c.stroke();
+  for(let x=0;x<=1024;x+=12.8){
+   c.save();c.translate(x,y(x));c.rotate(Math.atan((y(x+1)-y(x-1))/2));
+   c.strokeStyle='#a3081e';c.lineWidth=4.4;
+   c.beginPath();c.moveTo(-5*side,-12);c.lineTo(3*side,0);c.lineTo(-5*side,12);c.stroke();c.restore();
+  }
+ }
+ const map=new THREE.CanvasTexture(canvas);map.encoding=THREE.sRGBEncoding;
+ return new THREE.MeshPhongMaterial({map,shininess:14,specular:0x242424});
+})();
+const ABS_SMALL_GAP=.01;
 const touchGlow=(()=>{
- const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
- const c=canvas.getContext('2d'),g=c.createRadialGradient(64,64,8,64,64,64);
- g.addColorStop(0,'rgba(255,40,65,.95)');g.addColorStop(.35,'rgba(255,40,65,.55)');g.addColorStop(.70,'rgba(255,40,65,.14)');g.addColorStop(1,'rgba(255,45,70,0)');
- c.fillStyle=g;c.fillRect(0,0,128,128);
- const glow=new THREE.Mesh(new THREE.PlaneGeometry(.17,.17),
-  new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvas),transparent:true,depthWrite:false,side:THREE.DoubleSide}));
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
+ const texture=new THREE.CanvasTexture(canvas);texture.encoding=THREE.sRGBEncoding;
+ const glow=new THREE.Mesh(new THREE.PlaneGeometry(1,1),
+  new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,side:THREE.DoubleSide}));
  glow.visible=false;glow.renderOrder=4;scene.add(glow);return glow;
 })();
 function updateTouchGlow(){
- if(!['zoom','verdict','result'].includes(state)){touchGlow.visible=false;return}
- if(!pitch){touchGlow.visible=false;return}
- const outside=closestDistance(pitch.x,pitch.y);
- const insideEdge=Math.min(pitch.x-ZONE.xMin,ZONE.xMax-pitch.x,pitch.y-ZONE.yMin,ZONE.yMax-pitch.y);
- const touching=(outside>0&&outside<=BALL_RADIUS)||(outside===0&&insideEdge<BALL_RADIUS);
- touchGlow.visible=touching;
- if(touching){
-  const cx=clamp(pitch.x,ZONE.xMin,ZONE.xMax),cy=clamp(pitch.y,ZONE.yMin,ZONE.yMax);
-  touchGlow.position.set(cx,cy,.03);
- }
+ touchGlow.visible=false;
+ if(!pitch||!['zoom','verdict','result'].includes(state))return;
+ const {x,y}=pitch;
+ const dist=closestDistance(x,y),gap=dist-BALL_RADIUS;
+ const inside=Math.min(x-ZONE.xMin,ZONE.xMax-x,y-ZONE.yMin,ZONE.yMax-y);
+ if(inside>=BALL_RADIUS||gap>ABS_SMALL_GAP+1e-9)return;
+ // A red crescent on the zone plane, occluded by the baseball.
+ // For a narrow miss leave the actual gap clear and use a dimmer wash.
+ const hit=gap<=1e-9,r=BALL_RADIUS*(hit?1.47:1.53);
+ const texture=touchGlow.material.map,c=texture.image.getContext('2d');
+ c.clearRect(0,0,256,256);
+ const g=c.createRadialGradient(128,128,0,128,128,128);
+ g.addColorStop(0,'#ff002b');g.addColorStop(.66,'#ff002b');
+ g.addColorStop(.81,'rgba(255,25,54,.58)');g.addColorStop(1,'rgba(255,42,60,0)');
+ c.fillStyle=g;
+ const px=128/r;
+ c.fillRect(128+(ZONE.xMin-x)*px,128+(y-ZONE.yMax)*px,zoneW*px,zoneH*px);
+ texture.needsUpdate=true;
+ touchGlow.material.opacity=hit ? .92 : .5;
+ touchGlow.scale.set(2*r,2*r,1);touchGlow.position.set(x,y,0);touchGlow.visible=true;
 }
 function beginZoom(){
+ ball.material=closeSkin;ball.geometry=closeShape;ball.rotation.set(0,0,Math.PI/2);
+ lastBallPosition.set(pitch.x,pitch.y,0);
  state='zoom';elapsed=0;activeCamera=absViewCamera;document.body.classList.add('abs-zoom');
  ball.visible=true;ball.position.set(pitch.x,pitch.y,0);ball.scale.set(1,1,1);zone.material.opacity=.34;edges.material.opacity=.9;if(trace)trace.visible=false;
  inspectZoom=2.6;updateAbsViewCamera(1,0);
@@ -4616,7 +4674,7 @@ function revealVerdict(){
  $('reviewCards').classList.add('hidden');
  const distance=closestDistance(pitch.x,pitch.y);
  const gapCm=(distance-BALL_RADIUS)*100;
- if(gapCm>0.05){
+ if(gapCm>1e-7){
   $('absMeasure').textContent=(gapCm<0.1?'<0.1':gapCm.toFixed(1))+' 公分';
   $('absMeasure').classList.remove('hidden');
  }else $('absMeasure').classList.add('hidden');
