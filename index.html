@@ -4629,14 +4629,15 @@ const touchGlow=(()=>{
 })();
 function updateTouchGlow(){
  touchGlow.visible=false;
- if(!pitch||!['zoom','verdict','result'].includes(state))return;
+ if(!pitch||!['replay','zoom','verdict','result'].includes(state))return;
  const {x,y}=pitch;
  const dist=closestDistance(x,y),gap=dist-BALL_RADIUS;
  const inside=Math.min(x-ZONE.xMin,ZONE.xMax-x,y-ZONE.yMin,ZONE.yMax-y);
  if(inside>=BALL_RADIUS||gap>ABS_SMALL_GAP+1e-9)return;
  // A red crescent on the zone plane, occluded by the baseball.
  // For a narrow miss leave the actual gap clear and use a dimmer wash.
- const hit=gap<=1e-9,r=BALL_RADIUS*(hit?1.47:1.53);
+ const hit=gap<=1e-9;
+ const r=BALL_RADIUS*(state==='replay'&&hit?1.95:(hit?1.47:1.53));
  const texture=touchGlow.material.map,c=texture.image.getContext('2d');
  c.clearRect(0,0,256,256);
  const g=c.createRadialGradient(128,128,0,128,128,128);
@@ -4941,15 +4942,21 @@ pitcher.legs[0].rotation.x=Math.sin(t*Math.PI)*.65;catcher.arms[0].rotation.x=-.
  else if(state==='field-review-verdict'){elapsed+=dt;animateFieldVerdict(elapsed);if(elapsed>=2.4)finishFieldCall()}
  else if(state==='challenge'){elapsed+=dt;animateCapTap(pitch.challengeActor,elapsed);if(elapsed>=1.4)startReplay()}
  else if(state==='replay'){
-  elapsed+=dt;const duration=4.4,u=clamp(elapsed/duration,0,1);
+  const duration=4.4,previous=elapsed/duration;
+  elapsed+=dt;const u=clamp(elapsed/duration,0,1);
   // 照影片：正面軌跡快速進壘停在好球帶邊 → 亮判決停留 → 繞 180° → 推近特寫。
   activeCamera=absViewCamera;
   $('replayStatus').textContent=u<.28?'ABS · 軌跡追蹤':u<.45?'ABS · '+(pitch.correct?'STRIKE':'BALL'):u<.78?'ABS · 繞行確認':'ABS';
   const bt=clamp((u-.06)/.22,0,1),be=bt*bt*(3-2*bt);
   ball.position.copy(pathAt(pitch,be*(-MOUND_Z-.35)/(1.35-MOUND_Z-.35)));
-  if(bt>=1)ball.position.set(pitch.x,pitch.y,0);
+  if(u>=.28){
+   ball.position.set(pitch.x,pitch.y,0);
+   // Reveal once on arrival in the catcher view, then keep it through the orbit.
+   if(previous<.28)updateTouchGlow();
+  }
   if(trace){trace.geometry.setDrawRange(0,Math.floor((trace.userData.fullDraw||0)*bt));
-   traceMat.opacity=u<.45?.92:lerp(.92,0,clamp((u-.45)/.18,0,1));}
+   const fadeAt=touchGlow.visible ? .28 : .45;
+   traceMat.opacity=lerp(.92,0,clamp((u-fadeAt)/(touchGlow.visible ? .06 : .18),0,1));}
   positionAbsReplayCamera(u);
   if(u>=1)beginZoom();
  }
